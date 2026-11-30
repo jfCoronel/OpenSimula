@@ -235,6 +235,8 @@ Indoor unit of a multizone direct expansion system, used by an `HVAC_MDX_system`
 
 ### HVAC_MDX_system
 
+![HVAC_MDX_system](img/HVAC_MDX_system.png)
+
 Multizone direct expansion system: an outdoor unit (`MDX_outdoor_unit`) and one indoor unit (`MDX_indoor_unit`) for each zone (`Space` or `Load_space`): a multisplit, or a system with variable refrigerant flow (VRF).
 
 Each indoor unit controls its zone. It mixes its outdoor air (`outdoor_air_flows`) with the air of the zone and gives the heat or the cold that holds the heating or cooling setpoint of the zone, up to its capacity at the conditions. The outdoor unit limits the sum: if the loads of the indoor units in a mode are larger than its capacity in that mode, all of them are reduced in the same proportion (`F_capacity_heating`, `F_capacity_cooling`). The power of the compressor follows from the load of the outdoor unit, its capacity at the conditions, with the temperatures of the air entering the indoor units weighted by their loads, and its part load expression.

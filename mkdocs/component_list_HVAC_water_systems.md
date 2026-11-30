@@ -503,6 +503,8 @@ with ΔT_lm the logarithmic mean temperature difference between the water, enter
 
 ### HVAC_radiator_system
 
+![HVAC_radiator_system](img/HVAC_radiator_system.png)
+
 Radiators of a zone (`Space` or `Load_space`) fed by a water plant or circuit; heating only. The radiators, `number_of_units` of the `radiator` equipment, take water from the water system at its supply temperature and give it back colder: for the plant they are one more coil (`Q_heating_coils`), and the energy is reported by its generators.
 
 With `control` "THERMOSTATIC" a thermostatic valve (or a zone thermostat) adjusts the water flow to hold the heating setpoint of the zone: the radiators give the heat the zone needs, up to the heat they give with their nominal flow and the water they get (then the zone stays below the setpoint). With less flow the water leaves them colder. With "NONE" the valve is fully open and the radiators give all they can.
@@ -557,6 +559,8 @@ pro.new_component("HVAC_radiator_system", "panels").set_parameters({
 </code></pre>
 
 ### HVAC_radiant_floor_system
+
+![HVAC_radiant_floor_system](img/HVAC_radiant_floor_system.png)
 
 Radiant floor (or ceiling) of a `Space` fed by a water plant or circuit; heating only. The pipes are in the heat source plane of the construction of its `surfaces` (`source_layer` of the Construction): the transfer functions of the construction give, in each time step, the heat that goes from the plane to each side and the temperature of the plane, so the floor stores heat and gives it to the room with its own delay. For the plant it is one more coil (`Q_heating_coils`), and the energy is reported by its generators.
 
