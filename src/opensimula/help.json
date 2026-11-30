@@ -1820,6 +1820,12 @@
      "text": "If the value is \"CONTINUOUS\" the fans will always run, consuming electrical energy and adding heat to the air stream, even when there is no load. If we specify \"CYCLING\" the fans will run a fraction of time equal to the partial load at which the equipment operates.",
      "unit": ""
     },
+    "heat_recovery": {
+     "anchor": "hvac_mzw_system-heat_recovery",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heat recovery between the outdoor air and the exhaust air (if present).",
+     "unit": ""
+    },
     "heating_coil": {
      "anchor": "hvac_mzw_system-heating_coil",
      "page": "component_list_HVAC_air_systems/",
@@ -1990,11 +1996,29 @@
      "text": "Air flow fraction for space i (relative to nominal flow).",
      "unit": "frac"
     },
+    "F_heat_recovery": {
+     "anchor": "hvac_mzw_system-var-f_heat_recovery",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Part of the recovery used (1 - bypass).",
+     "unit": "frac"
+    },
     "F_load": {
      "anchor": "hvac_mzw_system-var-f_load",
      "page": "component_list_HVAC_air_systems/",
      "text": "Partial load state of the system, calculated as the thermal power supplied at a given instant divided by the cooling or heating capacity at the current operation conditions.",
      "unit": "frac"
+    },
+    "Q_heat_recovery": {
+     "anchor": "hvac_mzw_system-var-q_heat_recovery",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible heat given by the heat recovery to the outdoor air, positive heating it and negative cooling it.",
+     "unit": "W"
+    },
+    "Q_heat_recovery_latent": {
+     "anchor": "hvac_mzw_system-var-q_heat_recovery_latent",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Latent heat given to the outdoor air (positive humidifying it).",
+     "unit": "W"
     },
     "Q_latent": {
      "anchor": "hvac_mzw_system-var-q_latent",
@@ -2030,6 +2054,18 @@
      "anchor": "hvac_mzw_system-var-t_ca",
      "page": "component_list_HVAC_air_systems/",
      "text": "Coil outlet air dry bulb temperature.",
+     "unit": "ºC"
+    },
+    "T_EA": {
+     "anchor": "hvac_mzw_system-var-t_ea",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Exhaust air after the heat recovery.",
+     "unit": "ºC"
+    },
+    "T_HR": {
+     "anchor": "hvac_mzw_system-var-t_hr",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Outdoor air temperature after the heat recovery (with heat recovery).",
      "unit": "ºC"
     },
     "T_MA": {
@@ -2104,6 +2140,12 @@
      "text": "Coil ADP effectiveness = 1 - Bypass Factor.",
      "unit": "frac"
     },
+    "heat_recovery_power": {
+     "anchor": "hvac_mzw_system-var-heat_recovery_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the heat recovery (wheel motor, controls), in air transport.",
+     "unit": "W"
+    },
     "m_air_flow": {
      "anchor": "hvac_mzw_system-var-m_air_flow",
      "page": "component_list_HVAC_air_systems/",
@@ -2114,6 +2156,12 @@
      "anchor": "hvac_mzw_system-var-m_air_flow_i",
      "page": "component_list_HVAC_air_systems/",
      "text": "Air mass flow rate supplied to space i.",
+     "unit": "kg/s"
+    },
+    "m_exhaust_air_flow": {
+     "anchor": "hvac_mzw_system-var-m_exhaust_air_flow",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Dry air mass flow exhausted through the heat recovery (the return air not recirculated).",
      "unit": "kg/s"
     },
     "m_return_air_flow": {
@@ -2168,6 +2216,12 @@
      "anchor": "hvac_mzw_system-var-w_ca",
      "page": "component_list_HVAC_air_systems/",
      "text": "Coil outlet air absolute humidity.",
+     "unit": "g/kg"
+    },
+    "w_HR": {
+     "anchor": "hvac_mzw_system-var-w_hr",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Outdoor air absolute humidity after the heat recovery.",
      "unit": "g/kg"
     },
     "w_RA": {
@@ -3469,6 +3523,37 @@
      "unit": "W"
     }
    }
+  },
+  "Heat_recovery": {
+   "anchor": "heat_recovery",
+   "page": "component_list_HVAC_air_systems/",
+   "parameters": {
+    "control": {
+     "anchor": "heat_recovery-control",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "\"NONE\": always recovers (f = 1). \"SUPPLY_SETPOINTS\": a bypass gives only the recovery that brings the mixed air towards the supply setpoints of the system, up to them and no further, and none when it would move it away: e.g. in winter it heats the outdoor air up to the supply heating setpoint, and it does not heat the outdoor air when the system needs to cool it (free cooling, nights of summer).",
+     "unit": ""
+    },
+    "latent_effectiveness": {
+     "anchor": "heat_recovery-latent_effectiveness",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Latent effectiveness (moisture); 0 for a sensible exchanger, about 0.5-0.75 for an enthalpy wheel or membrane.",
+     "unit": "frac"
+    },
+    "power": {
+     "anchor": "heat_recovery-power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the recovery while it works (wheel motor, controls).",
+     "unit": "W"
+    },
+    "sensible_effectiveness": {
+     "anchor": "heat_recovery-sensible_effectiveness",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible effectiveness (plate exchangers 0.5-0.8, rotary 0.7-0.85).",
+     "unit": "frac"
+    }
+   },
+   "variables": {}
   },
   "Load_space": {
    "anchor": "load_space",

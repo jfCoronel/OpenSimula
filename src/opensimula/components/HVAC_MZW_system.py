@@ -45,6 +45,9 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.add_parameter(
             Parameter_component("return_fan", "not_defined", ["Fan"])
         )
+        self.add_parameter(
+            Parameter_component("heat_recovery", "not_defined", ["Heat_recovery"])
+        )
         self.add_parameter(Parameter_float("air_flow", 1, "m³/s", min=0))
         self.add_parameter(
             Parameter_float("return_air_flow", 1, "m³/s", min=0)
@@ -164,6 +167,16 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
             Variable("T_RA", unit="°C")
         )  # Return air temperature, after fan
         self.add_variable(Variable("w_RA", unit="g/kg"))
+        # heat recovery: outdoor air after it, exhaust air after it, heat given to the
+        # outdoor air and part of the recovery used
+        self.add_variable(Variable("T_HR", unit="°C"))
+        self.add_variable(Variable("w_HR", unit="g/kg"))
+        self.add_variable(Variable("T_EA", unit="°C"))
+        self.add_variable(Variable("m_exhaust_air_flow", unit="kg/s"))
+        self.add_variable(Variable("Q_heat_recovery", unit="W"))
+        self.add_variable(Variable("Q_heat_recovery_latent", unit="W"))
+        self.add_variable(Variable("F_heat_recovery", unit="frac"))
+        self.add_variable(Variable("heat_recovery_power", unit="W"))
 
     def check(self):
         errors = super().check()
@@ -260,6 +273,7 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.h_coil = self.parameter("heating_coil").component
         self.supply_fan = self.parameter("supply_fan").component
         self.return_fan = self.parameter("return_fan").component
+        self.heat_recovery = self.parameter("heat_recovery").component
         self.air_flow = self.parameter("air_flow").value
         self.return_air_flow = self.parameter("return_air_flow").value
         self.reheat_coils = self.parameter("reheat_coils").component
@@ -334,6 +348,7 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.m_air_supply = self.air_flow * self.props["RHO_A"]
 
         self.F_flow_total = 1.0 # Total flow fraction
+        self._reset_heat_recovery()
         self.F_flow = np.ones(len(self.spaces)) # Flow fraction for each space
 
     def iteration(self, time_index, date, daylight_saving, n_iter):
@@ -386,6 +401,7 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.T_ZA /= v_return
         self.w_RA /= v_return
         rho_ZA = 1 / sicro.GetMoistAirVolume(self.T_ZA, self.w_RA / 1000, self.props["ATM_PRESSURE"])
+        self.m_return_zones = v_return * rho_ZA  # air coming back from the zones
 
         # Calculate F_OA based on return air flow
         if self.is_vav:
@@ -414,8 +430,59 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.F_OA = self.F_OA_min
 
     def _calculate_mixed_air(self, f_oa):
-        # Mixed air
-        self.T_MA, self.w_MA, self.T_MAwb = self._mix_air(f_oa, self.T_OA, self.w_OA, self.T_RA, self.w_RA)
+        # Mixed air, with the outdoor air after the heat recovery
+        T_o, w_o = self._recover_heat(f_oa)
+        self.T_MA, self.w_MA, self.T_MAwb = self._mix_air(f_oa, T_o, w_o, self.T_RA, self.w_RA)
+
+    # _______________ heat recovery _______________
+    def _reset_heat_recovery(self):
+        self.T_HR, self.w_HR = self.T_OA, self.w_OA
+        self.T_EA = self.Q_hr = self.Q_hr_latent = self.F_hr = self.m_exhaust = 0.0
+
+    def _recover_heat(self, f_oa):
+        """Outdoor air after the heat recovery, between it and the air exhausted
+        through the system (the return air not recirculated), and the part of the
+        recovery used (its control)."""
+        self._reset_heat_recovery()
+        self.T_EA = self.T_RA
+        if self.heat_recovery is None:
+            return self.T_OA, self.w_OA
+        m_oa = f_oa * self.m_air_supply
+        m_exhaust = max(self.m_return_zones - self.m_air_supply * (1 - f_oa), 0.0)
+
+        def mixed(fraction):
+            T, w, T_e, w_e = self.heat_recovery.recover(m_oa, self.T_OA, self.w_OA, m_exhaust,
+                                                        self.T_RA, self.w_RA, fraction)
+            return f_oa * T + (1 - f_oa) * self.T_RA, (T, w, T_e)
+
+        fraction = 1.0
+        if self.heat_recovery.parameter("control").value == "SUPPLY_SETPOINTS":
+            # only the recovery that brings the mixed air towards the supply setpoints
+            low, high = self._mixed_air_band()
+            T_0, _ = mixed(0.0)
+            T_1, _ = mixed(1.0)
+            if T_0 < low and T_1 > T_0:
+                fraction = min(1.0, (low - T_0) / (T_1 - T_0))
+            elif T_0 > high and T_1 < T_0:
+                fraction = min(1.0, (T_0 - high) / (T_0 - T_1))
+            else:
+                fraction = 0.0
+        _, (T, w, T_e) = mixed(fraction)
+        self.m_exhaust = m_exhaust
+        if m_oa > 0 and m_exhaust > 0 and fraction > 0:
+            self.F_hr = fraction
+            self.T_HR, self.w_HR, self.T_EA = T, w, T_e
+            self.Q_hr = m_oa * self.props["C_PA"] * (T - self.T_OA)
+            self.Q_hr_latent = m_oa * (w - self.w_OA) / 1000 * self.props["LAMBDA"]
+        return self.T_HR, self.w_HR
+
+    def _mixed_air_band(self):
+        """Mixed air temperatures that give the supply setpoints (without coils)."""
+        dT_fan = self._get_fan_power("supply", self.F_load, self.F_flow_total) / (
+            self.m_air_supply * self.props["C_PA"])
+        low = self.T_heat_sp - (dT_fan if self.parameter("heating_setpoint_position").value == "SYSTEM_OUTPUT" else 0)
+        high = self.T_cool_sp - (dT_fan if self.parameter("cooling_setpoint_position").value == "SYSTEM_OUTPUT" else 0)
+        return low, max(low, high)
 
     def _mix_air(self, f, T1, w1, T2, w2):
         T = f * T1 + (1 - f) * T2
@@ -748,6 +815,15 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
             self.variable("T_RA").values[time_index] = self.T_RA
             self.variable("w_RA").values[time_index] = self.w_RA
             self.variable("F_load").values[time_index] = self.F_load
+            if self.heat_recovery is not None:
+                values = {"T_HR": self.T_HR, "w_HR": self.w_HR, "T_EA": self.T_EA,
+                          "m_exhaust_air_flow": self.m_exhaust,
+                          "Q_heat_recovery": self.Q_hr, "Q_heat_recovery_latent": self.Q_hr_latent,
+                          "F_heat_recovery": self.F_hr,
+                          "heat_recovery_power": self.heat_recovery.parameter("power").value
+                          if self.F_hr > 0 else 0.0}
+                for key, value in values.items():
+                    self.variable(key).values[time_index] = value
             self.variable("supply_fan_power").values[time_index] = self._get_fan_power(
                 "supply", self.F_load, self.F_flow_total
             )
@@ -796,7 +872,8 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         v = self.variable
         state = v("state").values
         uses = [Energy_use("ELECTRICITY", "AIR_TRANSPORT",
-                           v("supply_fan_power").values + v("return_fan_power").values,
+                           v("supply_fan_power").values + v("return_fan_power").values
+                           + v("heat_recovery_power").values,
                            mode_from_state(state))]
         heating = np.zeros(len(state))
         unknown_coils = self.parameter("water_source").value == "UNKNOWN"
@@ -816,11 +893,14 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
 
     def get_zone_setpoints(self):
         """Its zones, each one with its setpoint (spaces_setpoint, the same for
-        heating and cooling).
+        heating and cooling), when it controls them (VAV or reheat); a constant volume
+        system without reheat (e.g. primary air) does not control their temperature.
 
         Returns:
             list: one `Zone_control` per zone (values at each time step).
         """
+        if not (self.parameter("vav").value or self.parameter("reheat").value):
+            return []
         on = self.variable("state").values != 0
         controls = []
         for i, zone in enumerate(self.parameter("spaces").component):

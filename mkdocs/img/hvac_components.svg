@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 620" width="1010" height="620" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 660" width="1010" height="660" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#52514e"/>
@@ -16,7 +16,7 @@
       .link-alt { stroke: #52514e; stroke-width: 1.2; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrow); }
     </style>
   </defs>
-  <rect width="1010" height="620" fill="#ffffff"/>
+  <rect width="1010" height="660" fill="#ffffff"/>
 
   <!-- column titles -->
   <text x="95" y="28" text-anchor="middle" class="title">Zones</text>
@@ -49,7 +49,7 @@
   <text x="345" y="287" text-anchor="middle" class="uses">uses Water_coil, Fan</text>
   <rect x="250" y="325" width="190" height="46" rx="6" class="system"/>
   <text x="345" y="345" text-anchor="middle" class="name">HVAC_MZW_system</text>
-  <text x="345" y="362" text-anchor="middle" class="uses">uses Water_coil, Fan</text>
+  <text x="345" y="362" text-anchor="middle" class="uses">coils (optional), Fan, Heat_recovery</text>
 
   <!-- water emitters: zone systems fed by a circuit or directly by the plant -->
   <rect x="237" y="398" width="216" height="130" rx="8" fill="none" stroke="#6250d6" stroke-width="1" stroke-dasharray="3 3"/>
@@ -141,5 +141,7 @@
   <line x1="340" y1="571" x2="372" y2="571" class="link"/>
   <text x="380" y="575" class="note">refers to, with the parameter in italics</text>
   <text x="20" y="598" class="note">Equipment components (DX_unit, MDX_outdoor_unit, MDX_indoor_unit, Water_coil, Fan, Pump, Chiller_heat_pump, Boiler, Solar_collector,</text>
-  <text x="20" y="613" class="note">Water_tank, Radiator) only hold the manufacturer's data: they are named in grey under the systems that use them.</text>
+  <text x="20" y="613" class="note">Water_tank, Radiator, Heat_recovery) only hold the manufacturer's data: they are named in grey under the systems that use them.</text>
+  <text x="20" y="636" class="note">HVAC_MZW_system without coils and with constant volume: ventilation with heat recovery or a primary air unit; its air goes to the zones as an</text>
+  <text x="20" y="651" class="note">uncontrolled system, and each zone keeps its own system (fan coils, split or multisplit units, radiators...).</text>
 </svg>

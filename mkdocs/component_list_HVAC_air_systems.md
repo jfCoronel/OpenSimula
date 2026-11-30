@@ -383,6 +383,32 @@ equipment.set_parameters(param)
 </code></pre>
 
 
+### Heat_recovery
+
+Air-to-air heat recovery (plate or rotary exchanger, enthalpy exchanger), used by an `HVAC_MZW_system`. It exchanges heat, and with a latent effectiveness also moisture, between the outdoor air that the system takes and the air it exhausts from the zones (the return air not recirculated, at the return temperature, after the return fan). With the smaller of the two mass flows, m_min, the outdoor air leaves it at
+
+T = T_OA + f·ε_s·(m_min / m_OA)·(T_RA − T_OA),  w = w_OA + f·ε_l·(m_min / m_OA)·(w_RA − w_OA),
+
+and the exhaust air gives the same heat. f (0 to 1) is the part of the recovery used. The effectiveness is that of the flows of the system (with unbalanced flows, on the smaller one); the pressure drop of the exchanger goes in the data of the fans.
+
+#### Parameters
+- **sensible_effectiveness** [_float_, unit = "frac", default = 0.75, min = 0, max = 1]: Sensible effectiveness (plate exchangers 0.5-0.8, rotary 0.7-0.85).
+- **latent_effectiveness** [_float_, unit = "frac", default = 0, min = 0, max = 1]: Latent effectiveness (moisture); 0 for a sensible exchanger, about 0.5-0.75 for an enthalpy wheel or membrane.
+- **control** [_option_, default = "SUPPLY_SETPOINTS", options = ["NONE", "SUPPLY_SETPOINTS"]]: "NONE": always recovers (f = 1). "SUPPLY_SETPOINTS": a bypass gives only the recovery that brings the mixed air towards the supply setpoints of the system, up to them and no further, and none when it would move it away: e.g. in winter it heats the outdoor air up to the supply heating setpoint, and it does not heat the outdoor air when the system needs to cool it (free cooling, nights of summer).
+- **power** [_float_, unit = "W", default = 0, min = 0]: Electric power of the recovery while it works (wheel motor, controls).
+
+**Example** (ventilation with heat recovery: 100 % outdoor air, no coils, the zones with their own systems):
+<pre><code class="python">
+...
+
+pro.new_component("Heat_recovery", "recovery").set_parameters({"sensible_effectiveness": 0.75})
+pro.new_component("HVAC_MZW_system", "ventilation").set_parameters({
+    "spaces": ["office_1", "office_2"], "air_flow_fractions": [0.5, 0.5],
+    "return_air_flow_fractions": [0.5, 0.5], "air_flow": 0.2, "return_air_flow": 0.2,
+    "outdoor_air_fraction": "1", "supply_fan": "supply_fan", "return_fan": "return_fan",
+    "heat_recovery": "recovery", "supply_heating_setpoint": "16", "supply_cooling_setpoint": "22"})
+</code></pre>
+
 ### HVAC_SZW_system
 
 Component for the simulation of single zone water air-conditioning system. It can be used for one space conditioning, using coil and fan equipments previously defined.
@@ -471,6 +497,8 @@ After the simulation we will have the following variables of this component:
 
 Component for the simulation of multi-zone water air-conditioning system. It can be used for multiple spaces conditioning, using coil and fan equipments previously defined. This system supports VAV (Variable Air Volume) and reheat configurations.
 
+**Ventilation and primary air.** The coils are optional: without them the system only moves air (state "venting"), the mixed air plus the heat of the fans. With constant volume and without reheat the air is given to each zone as an uncontrolled system, so each zone may have its own system that controls it (fan coils with `HVAC_SZW_system`, `HVAC_DX_system`, the indoor units of an `HVAC_MDX_system`, radiators...): a primary air unit (with `outdoor_air_fraction` "1" and the supply setpoints of a "neutral" air), or the mechanical ventilation of a dwelling with heat recovery. Such a system does not control the temperature of its zones, and gives `Comfort_indicators` no setpoints (those of the terminal systems count). A `heat_recovery` exchanges heat between the outdoor air and the air exhausted through the system (the return air that is not recirculated) before the mixing box: see `Heat_recovery`.
+
 ![HVAC_MZW_system](img/HVAC_MZW_system.png)
 
 #### Parameters
@@ -480,6 +508,7 @@ Component for the simulation of multi-zone water air-conditioning system. It can
 - **heating_coil** [_component_, default = "not_defined", component type = Water_coil]: Reference to the "Water_coil" component used for central heating by this system.
 - **supply_fan** [_component_, default = "not_defined", component type = Fan]: Reference to the "Fan" component used as supply fan by this system.
 - **return_fan** [_component_, default = "not_defined", component type = Fan]: Reference to the "Fan" component used as return fan by this system (if present).
+- **heat_recovery** [_component_, default = "not_defined", component type = Heat_recovery]: Heat recovery between the outdoor air and the exhaust air (if present).
 - **air_flow** [_float_, unit = "m³/s", default = 1, min = 0]: Total system air flow at coil inlet for desgin conditions.
 - **return_air_flow** [_float_, unit = "m³/s", default = 1, min = 0]: Total return air flow at design conditions, used if return fan present.
 - **return_air_flow_fractions** [_float_list_, unit = "frac", default = [0.5, 0.5], min = 0, max = 1]: Fraction of return air flow from each space. The sum of all fractions must equal 1.
@@ -569,6 +598,14 @@ After the simulation we will have the following variables of this component:
 - __T_ADP__ [ºC]: ADP (Apparatus Dew Point) temperature of the coil.
 - __epsilon__ [frac]: Coil effectiveness.
 - __epsilon_adp__ [frac]: Coil ADP effectiveness = 1 - Bypass Factor.
+- __T_HR__ [ºC]: Outdoor air temperature after the heat recovery (with heat recovery).
+- __w_HR__ [g/kg]: Outdoor air absolute humidity after the heat recovery.
+- __T_EA__ [ºC]: Exhaust air after the heat recovery.
+- __m_exhaust_air_flow__ [kg/s]: Dry air mass flow exhausted through the heat recovery (the return air not recirculated).
+- __Q_heat_recovery__ [W]: Sensible heat given by the heat recovery to the outdoor air, positive heating it and negative cooling it.
+- __Q_heat_recovery_latent__ [W]: Latent heat given to the outdoor air (positive humidifying it).
+- __F_heat_recovery__ [frac]: Part of the recovery used (1 - bypass).
+- __heat_recovery_power__ [W]: Electric power of the heat recovery (wheel motor, controls), in air transport.
 
 For each space (i = 0, 1, 2, ...):
 - __spaces_setpoint_i__ [°C]: Temperature setpoint for space i.

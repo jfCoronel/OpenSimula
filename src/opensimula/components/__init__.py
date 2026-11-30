@@ -38,6 +38,7 @@ from opensimula.components.HVAC_radiant_floor_system import HVAC_radiant_floor_s
 from opensimula.components.MDX_outdoor_unit import MDX_outdoor_unit
 from opensimula.components.MDX_indoor_unit import MDX_indoor_unit
 from opensimula.components.HVAC_MDX_system import HVAC_MDX_system
+from opensimula.components.Heat_recovery import Heat_recovery
 from opensimula.components.HVAC_water_system import HVAC_water_system
 from opensimula.components.Energy_indicators import Energy_indicators
 from opensimula.components.Comfort_indicators import Comfort_indicators
