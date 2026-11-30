@@ -26,6 +26,7 @@ from opensimula.energy import (
 
 CONSUMER_TYPES = [
     "HVAC_DX_system",
+    "HVAC_MDX_system",
     "HVAC_SZW_system",
     "HVAC_MZW_system",
     "HVAC_perfect_system",

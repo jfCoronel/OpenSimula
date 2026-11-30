@@ -27,7 +27,7 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 
 - **0.12**: all the systems of the plan of 2026-11-24, released together: radiators and
   radiant panels (done: #92, #93), radiant floor with an active layer in the floor
-  construction (option (b), done: #95 and this one), multisplit / VRF, ventilation with heat recovery
+  construction (option (b), done: #95, #96), multisplit / VRF (MDX, done), ventilation with heat recovery
   and primary-air AHU. No release in between: each step is merged (commit and push) and
   goes into the "Next version" of the release notes.
 - **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC.
@@ -110,7 +110,16 @@ and indoor units `UT_ED_UnidadInterior` per zone). An importer of EnergyPlus IDF
    differences (Richardson, 0.02 W/m²), air balance of the zone, slab between two zones;
    user guide diagram with the emitters fed by a plant or a circuit.
 4. **Multizone direct expansion**: multisplit / VRF, one outdoor unit with curves and
-   indoor units per zone (CALENER-GT / DOE-2 style; heat recovery VRF later).
+   indoor units per zone (CALENER-GT / DOE-2 style). **Done 2026-11-30** (branch
+   `feat/multisplit`; names agreed with the user: MDX, multizone direct expansion, since
+   the refrigerant flow need not be variable): equipment `MDX_outdoor_unit` (nominal
+   capacities and powers, expressions of the temperatures and of the part load, as the
+   HULC curves) and `MDX_indoor_unit` (capacities corrected by the curves of the outdoor
+   unit with its inlet air, own sensible expression, fan); `HVAC_MDX_system` connects them
+   (spaces, indoor_units, outdoor_air_flows, setpoints per zone), the outdoor unit limits
+   the loads (same proportion), `mode` LOAD/COOLING/HEATING_PRIORITY or HEAT_RECOVERY
+   (compressor in the dominant mode, Q_outdoor = Q_cooling + P − Q_heating). Tests with
+   the multisplit 4x1 of the HULC test building.
 5. **Ventilation**: mechanical ventilation with heat recovery and a primary-air AHU
    serving several zones together with local terminals (fan coils...).
 6. **EnergyPlus IDF importer, phase 1** (can run in parallel): geometry, constructions,

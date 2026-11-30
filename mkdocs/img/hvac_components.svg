@@ -35,12 +35,15 @@
   <text x="95" y="267" text-anchor="middle" class="uses">from load records</text>
 
   <!-- air systems -->
-  <rect x="250" y="60" width="190" height="46" rx="6" class="system"/>
-  <text x="345" y="80" text-anchor="middle" class="name">HVAC_perfect_system</text>
-  <text x="345" y="97" text-anchor="middle" class="uses">ideal loads</text>
-  <rect x="250" y="135" width="190" height="46" rx="6" class="system"/>
-  <text x="345" y="155" text-anchor="middle" class="name">HVAC_DX_system</text>
-  <text x="345" y="172" text-anchor="middle" class="uses">uses DX_unit</text>
+  <rect x="250" y="52" width="190" height="46" rx="6" class="system"/>
+  <text x="345" y="72" text-anchor="middle" class="name">HVAC_perfect_system</text>
+  <text x="345" y="89" text-anchor="middle" class="uses">ideal loads</text>
+  <rect x="250" y="112" width="190" height="46" rx="6" class="system"/>
+  <text x="345" y="132" text-anchor="middle" class="name">HVAC_DX_system</text>
+  <text x="345" y="149" text-anchor="middle" class="uses">uses DX_unit</text>
+  <rect x="250" y="172" width="190" height="46" rx="6" class="system"/>
+  <text x="345" y="192" text-anchor="middle" class="name">HVAC_MDX_system</text>
+  <text x="345" y="209" text-anchor="middle" class="uses">outdoor and indoor units</text>
   <rect x="250" y="250" width="190" height="46" rx="6" class="system"/>
   <text x="345" y="270" text-anchor="middle" class="name">HVAC_SZW_system</text>
   <text x="345" y="287" text-anchor="middle" class="uses">uses Water_coil, Fan</text>
@@ -64,11 +67,12 @@
   <text x="460" y="482" class="param">water_system</text>
 
   <!-- air systems to zones -->
-  <path d="M 250 83 C 215 83, 215 160, 184 165" class="link"/>
-  <path d="M 250 158 C 220 158, 210 185, 184 188" class="link"/>
+  <path d="M 250 75 C 215 75, 215 160, 184 165" class="link"/>
+  <path d="M 250 135 C 220 135, 210 182, 184 186" class="link"/>
+  <path d="M 250 195 C 222 195, 208 207, 184 208" class="link"/>
   <path d="M 250 273 C 220 273, 210 245, 184 240" class="link"/>
   <path d="M 250 348 C 210 348, 215 270, 184 265" class="link"/>
-  <text x="218" y="118" text-anchor="middle" class="param">spaces</text>
+  <text x="214" y="104" text-anchor="middle" class="param">spaces</text>
   <text x="218" y="322" text-anchor="middle" class="param">space(s)</text>
 
   <!-- water side -->
@@ -136,6 +140,6 @@
   <text x="264" y="575" class="note">optional</text>
   <line x1="340" y1="571" x2="372" y2="571" class="link"/>
   <text x="380" y="575" class="note">refers to, with the parameter in italics</text>
-  <text x="20" y="598" class="note">Equipment components (DX_unit, Water_coil, Fan, Pump, Chiller_heat_pump, Boiler, Solar_collector, Water_tank, Radiator) only hold the manufacturer's data:</text>
-  <text x="20" y="613" class="note">they are named in grey under the systems that use them.</text>
+  <text x="20" y="598" class="note">Equipment components (DX_unit, MDX_outdoor_unit, MDX_indoor_unit, Water_coil, Fan, Pump, Chiller_heat_pump, Boiler, Solar_collector,</text>
+  <text x="20" y="613" class="note">Water_tank, Radiator) only hold the manufacturer's data: they are named in grey under the systems that use them.</text>
 </svg>

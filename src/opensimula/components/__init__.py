@@ -35,6 +35,9 @@ from opensimula.components.Solar_collector import Solar_collector
 from opensimula.components.Radiator import Radiator
 from opensimula.components.HVAC_radiator_system import HVAC_radiator_system
 from opensimula.components.HVAC_radiant_floor_system import HVAC_radiant_floor_system
+from opensimula.components.MDX_outdoor_unit import MDX_outdoor_unit
+from opensimula.components.MDX_indoor_unit import MDX_indoor_unit
+from opensimula.components.HVAC_MDX_system import HVAC_MDX_system
 from opensimula.components.HVAC_water_system import HVAC_water_system
 from opensimula.components.Energy_indicators import Energy_indicators
 from opensimula.components.Comfort_indicators import Comfort_indicators
@@ -51,6 +54,7 @@ DEFAULT_COMPONENTS_ORDER = [
                     "HVAC_MZW_system",
                     "HVAC_perfect_system",
                     "HVAC_DX_system",
+                    "HVAC_MDX_system",
                     "HVAC_SZW_system",
                     "HVAC_radiator_system",
                     "HVAC_radiant_floor_system",

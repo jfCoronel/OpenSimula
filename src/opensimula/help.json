@@ -935,7 +935,7 @@
     "components": {
      "anchor": "energy_indicators-components",
      "page": "component_list_utils/",
-     "text": "Systems to count (HVAC_DX_system, HVAC_SZW_system, HVAC_MZW_system, HVAC_perfect_system, HVAC_water_generator, HVAC_water_system, HVAC_water_circuit). Empty: all those of the project.",
+     "text": "Systems to count (HVAC_DX_system, HVAC_MDX_system, HVAC_SZW_system, HVAC_MZW_system, HVAC_perfect_system, HVAC_water_generator, HVAC_water_system, HVAC_water_circuit). Empty: all those of the project.",
      "unit": ""
     },
     "conversion_factors": {
@@ -1559,6 +1559,200 @@
      "page": "component_list_HVAC_air_systems/",
      "text": "Supply air absolute humidity.",
      "unit": "g/kg"
+    }
+   }
+  },
+  "HVAC_MDX_system": {
+   "anchor": "hvac_mdx_system",
+   "page": "component_list_HVAC_air_systems/",
+   "parameters": {
+    "cooling_setpoints": {
+     "anchor": "hvac_mdx_system-cooling_setpoints",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Cooling setpoint of each zone; one value: the same for all of them.",
+     "unit": "°C"
+    },
+    "heating_setpoints": {
+     "anchor": "hvac_mdx_system-heating_setpoints",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heating setpoint of each zone; one value: the same for all of them.",
+     "unit": "°C"
+    },
+    "indoor_units": {
+     "anchor": "hvac_mdx_system-indoor_units",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Indoor unit of each zone, in the order of spaces (the same unit can be used for several zones).",
+     "unit": ""
+    },
+    "input_variables": {
+     "anchor": "hvac_mdx_system-input_variables",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Variables of other components used in the expressions.",
+     "unit": ""
+    },
+    "mode": {
+     "anchor": "hvac_mdx_system-mode",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "What the system does when some zones need heat and others cold (see above).",
+     "unit": ""
+    },
+    "outdoor_air_flows": {
+     "anchor": "hvac_mdx_system-outdoor_air_flows",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Outdoor air of each indoor unit, mixed with the air of its zone before its coil (at most its air flow). []: none; one value: the same for all the units.",
+     "unit": "m³/s"
+    },
+    "outdoor_unit": {
+     "anchor": "hvac_mdx_system-outdoor_unit",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Outdoor unit.",
+     "unit": ""
+    },
+    "spaces": {
+     "anchor": "hvac_mdx_system-spaces",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Zones served, one for each indoor unit.",
+     "unit": ""
+    },
+    "system_on_off": {
+     "anchor": "hvac_mdx_system-system_on_off",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "If 0, the whole system is off.",
+     "unit": "on/off"
+    },
+    "units_on_off": {
+     "anchor": "hvac_mdx_system-units_on_off",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "If 0, that indoor unit is off; one value: the same for all of them.",
+     "unit": "on/off"
+    }
+   },
+   "variables": {
+    "COP": {
+     "anchor": "hvac_mdx_system-var-cop",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Q_heating / compressor_power, when the compressor heats.",
+     "unit": "frac"
+    },
+    "EER": {
+     "anchor": "hvac_mdx_system-var-eer",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Q_cooling / compressor_power, when the compressor cools.",
+     "unit": "frac"
+    },
+    "F_capacity_cooling": {
+     "anchor": "hvac_mdx_system-var-f_capacity_cooling",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Part of the loads of the indoor units given in each mode, 1 unless the outdoor unit is short of capacity.",
+     "unit": "frac"
+    },
+    "F_capacity_heating": {
+     "anchor": "hvac_mdx_system-var-f_capacity_heating",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Part of the loads of the indoor units given in each mode, 1 unless the outdoor unit is short of capacity.",
+     "unit": ""
+    },
+    "F_load": {
+     "anchor": "hvac_mdx_system-var-f_load",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Load of the outdoor unit over its capacity at the conditions, in the mode of the compressor.",
+     "unit": "frac"
+    },
+    "F_load_i": {
+     "anchor": "hvac_mdx_system-var-f_load_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Part load of the indoor unit i.",
+     "unit": "frac"
+    },
+    "Q_cooling": {
+     "anchor": "hvac_mdx_system-var-q_cooling",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Cold given by the indoor units cooling, sensible + latent (coils).",
+     "unit": "W"
+    },
+    "Q_heating": {
+     "anchor": "hvac_mdx_system-var-q_heating",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heat given by the indoor units heating (coils).",
+     "unit": "W"
+    },
+    "Q_latent_i": {
+     "anchor": "hvac_mdx_system-var-q_latent_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Latent heat removed by the coil of the indoor unit i.",
+     "unit": "W"
+    },
+    "Q_outdoor": {
+     "anchor": "hvac_mdx_system-var-q_outdoor",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heat of the outdoor unit to the outdoor air, Q_cooling + compressor_power − Q_heating: positive when it rejects heat, negative when it takes it.",
+     "unit": "W"
+    },
+    "Q_sensible_i": {
+     "anchor": "hvac_mdx_system-var-q_sensible_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible heat of the coil of the indoor unit i, positive heating and negative cooling.",
+     "unit": "W"
+    },
+    "T_OA": {
+     "anchor": "hvac_mdx_system-var-t_oa",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Outdoor air dry bulb temperature.",
+     "unit": "ºC"
+    },
+    "T_SA_i": {
+     "anchor": "hvac_mdx_system-var-t_sa_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Supply air temperature of the indoor unit i.",
+     "unit": "ºC"
+    },
+    "compressor_power": {
+     "anchor": "hvac_mdx_system-var-compressor_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the outdoor unit.",
+     "unit": "W"
+    },
+    "cooling_setpoint_i": {
+     "anchor": "hvac_mdx_system-var-cooling_setpoint_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Setpoints of zone i.",
+     "unit": "°C"
+    },
+    "fan_power": {
+     "anchor": "hvac_mdx_system-var-fan_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the fans of the indoor units.",
+     "unit": "W"
+    },
+    "fan_power_i": {
+     "anchor": "hvac_mdx_system-var-fan_power_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the fan of the indoor unit i.",
+     "unit": "W"
+    },
+    "heating_setpoint_i": {
+     "anchor": "hvac_mdx_system-var-heating_setpoint_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Setpoints of zone i.",
+     "unit": ""
+    },
+    "mode": {
+     "anchor": "hvac_mdx_system-var-mode",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Mode of the compressor: heating (1), cooling (-1), no load or off (0).",
+     "unit": "flag"
+    },
+    "power": {
+     "anchor": "hvac_mdx_system-var-power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "compressor_power + fan_power.",
+     "unit": "W"
+    },
+    "state_i": {
+     "anchor": "hvac_mdx_system-var-state_i",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Operation of the indoor unit of zone i (0 the first one): off (0), heating (1), heating at maximum capacity (2), cooling (-1), cooling at maximum capacity (-2), only the fan (3).",
+     "unit": "flag"
     }
    }
   },
@@ -3451,6 +3645,134 @@
      "unit": "W"
     }
    }
+  },
+  "MDX_indoor_unit": {
+   "anchor": "mdx_indoor_unit",
+   "page": "component_list_HVAC_air_systems/",
+   "parameters": {
+    "fan_operation": {
+     "anchor": "mdx_indoor_unit-fan_operation",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "\"CONTINUOUS\": the fan runs whenever the unit is on, also without load. \"CYCLING\": the fan runs the part of the time the unit gives heat or cold (its power times its part load).",
+     "unit": ""
+    },
+    "fan_power": {
+     "anchor": "mdx_indoor_unit-fan_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the fan of the unit, added as heat to the air.",
+     "unit": "W"
+    },
+    "nominal_air_flow": {
+     "anchor": "mdx_indoor_unit-nominal_air_flow",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Supply air flow of the unit.",
+     "unit": "m³/s"
+    },
+    "nominal_heating_capacity": {
+     "anchor": "mdx_indoor_unit-nominal_heating_capacity",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heating capacity at the nominal heating conditions.",
+     "unit": "W"
+    },
+    "nominal_sensible_cooling_capacity": {
+     "anchor": "mdx_indoor_unit-nominal_sensible_cooling_capacity",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible cooling capacity at the nominal cooling conditions (not larger than the total one).",
+     "unit": "W"
+    },
+    "nominal_total_cooling_capacity": {
+     "anchor": "mdx_indoor_unit-nominal_total_cooling_capacity",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Total cooling capacity at the nominal cooling conditions.",
+     "unit": "W"
+    },
+    "sensible_cooling_capacity_expression": {
+     "anchor": "mdx_indoor_unit-sensible_cooling_capacity_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible cooling capacity over the nominal one at the conditions; usually of _T_iwb_, _T_idb_ and _T_odb_ (capSenRef_T in HULC), the same variables as the expressions of MDX_outdoor_unit.",
+     "unit": "frac"
+    }
+   },
+   "variables": {}
+  },
+  "MDX_outdoor_unit": {
+   "anchor": "mdx_outdoor_unit",
+   "page": "component_list_HVAC_air_systems/",
+   "parameters": {
+    "cooling_capacity_expression": {
+     "anchor": "mdx_outdoor_unit-cooling_capacity_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Cooling capacity over the nominal one at the conditions; usually of _T_iwb_ and _T_odb_ (capTotRef_T in HULC).",
+     "unit": "frac"
+    },
+    "cooling_part_load_expression": {
+     "anchor": "mdx_outdoor_unit-cooling_part_load_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Power at part load over the power at full load at the same conditions, a function of _F_load_ (conRef_FCP). The default, F_load, is a power proportional to the load.",
+     "unit": "frac"
+    },
+    "cooling_power_expression": {
+     "anchor": "mdx_outdoor_unit-cooling_power_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Power at full load over the nominal one at the conditions, cooling (conRef_T).",
+     "unit": "frac"
+    },
+    "expression_max_values": {
+     "anchor": "mdx_outdoor_unit-expression_max_values",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Maximum values of the variables in the expressions, in the order [_T_idb_, _T_iwb_, _T_odb_, _T_owb_, _F_load_]; a larger value is replaced by the maximum.",
+     "unit": "-"
+    },
+    "expression_min_values": {
+     "anchor": "mdx_outdoor_unit-expression_min_values",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Minimum values of the variables in the expressions, in the same order.",
+     "unit": "-"
+    },
+    "heating_capacity_expression": {
+     "anchor": "mdx_outdoor_unit-heating_capacity_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heating capacity over the nominal one at the conditions; usually of _T_idb_ and _T_owb_ (capCal_T).",
+     "unit": "frac"
+    },
+    "heating_part_load_expression": {
+     "anchor": "mdx_outdoor_unit-heating_part_load_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Power at part load over the power at full load at the same conditions, heating (conCal_FCP).",
+     "unit": "frac"
+    },
+    "heating_power_expression": {
+     "anchor": "mdx_outdoor_unit-heating_power_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Power at full load over the nominal one at the conditions, heating (conCal_T).",
+     "unit": "frac"
+    },
+    "nominal_cooling_capacity": {
+     "anchor": "mdx_outdoor_unit-nominal_cooling_capacity",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Total cooling capacity at the nominal cooling conditions. 0: the unit does not cool.",
+     "unit": "W"
+    },
+    "nominal_cooling_power": {
+     "anchor": "mdx_outdoor_unit-nominal_cooling_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the unit (compressor, outdoor fan) cooling at full load at the nominal conditions; the indoor fans are in the indoor units.",
+     "unit": "W"
+    },
+    "nominal_heating_capacity": {
+     "anchor": "mdx_outdoor_unit-nominal_heating_capacity",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Heating capacity at the nominal heating conditions. 0: the unit does not heat.",
+     "unit": "W"
+    },
+    "nominal_heating_power": {
+     "anchor": "mdx_outdoor_unit-nominal_heating_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the unit heating at full load at the nominal conditions.",
+     "unit": "W"
+    }
+   },
+   "variables": {}
   },
   "Material": {
    "anchor": "material",
