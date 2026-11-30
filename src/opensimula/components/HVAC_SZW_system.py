@@ -156,6 +156,15 @@ class HVAC_SZW_system(Component):  # HVAC Single Zone Water system
         ):
             msg = f"{self.parameter('name').value}, outdoor_air_fraction and outdoor_air_flow cannot be used at the same time."
             errors.append(Message(msg, "ERROR"))
+        # Primary air to the inlet of the unit: it is its outdoor air
+        from opensimula.components.HVAC_MZW_system import primary_air_to_terminal
+        space = self.parameter("space").component
+        if space is not None and primary_air_to_terminal(self.project(), space):
+            if _not_zero(self.parameter("outdoor_air_fraction").value) or \
+                    _not_zero(self.parameter("outdoor_air_flow").value) or self.parameter("economizer").value != "NO":
+                msg = (f"{self.parameter('name').value}, its zone gets primary air at the inlet of the unit "
+                       "(supply_to TERMINAL): outdoor_air_fraction and outdoor_air_flow must be 0 and economizer NO.")
+                errors.append(Message(msg, "ERROR"))
         # Test file_met defined
         if self.project().parameter("simulation_file_met").value == "not_defined":
             msg = f"{self.parameter('name').value}, file_met must be defined in the project 'simulation_file_met'."
@@ -203,6 +212,8 @@ class HVAC_SZW_system(Component):  # HVAC Single Zone Water system
         self.rho_OA = 1 / sicro.GetMoistAirVolume(
             self.T_OA, self.w_OA / 1000, self.props["ATM_PRESSURE"]
         )
+        # air entering by the outdoor air inlet: outdoor air, or the primary air
+        self.T_in, self.w_in, self.M_primary = self.T_OA, self.w_OA, None
 
         # variables dictonary
         var_dic = self.get_parameter_variable_dictionary(time_index)
@@ -233,6 +244,11 @@ class HVAC_SZW_system(Component):  # HVAC Single Zone Water system
     def iteration(self, time_index, date, daylight_saving, n_iter):
         super().iteration(time_index, date, daylight_saving, n_iter)
         if self.on_off:
+            primary = self.space.take_primary_air(self.air_flow * self.props["RHO_A"])
+            if primary is not None:
+                self.M_primary = primary["M_a"]
+                self.T_in, self.w_in = primary["T_a"], primary["w_a"]
+                self.F_OA_min = self.F_OA = self.M_primary / self.m_air_supply
             self._calculate_return_air(time_index)
             self._calculate_required_Q()
             if self.parameter("economizer").value != "NO":
@@ -279,7 +295,7 @@ class HVAC_SZW_system(Component):  # HVAC Single Zone Water system
         Q_supply_fan = self._get_fan_power("supply", self.F_load)
         m_cp_oa = self.m_air_supply * self.F_OA * self.props["C_PA"]
         K_ts = K_t + m_cp_oa
-        F_ts = F_t + m_cp_oa * self.T_OA + Q_supply_fan + self.Q_return_fan_required
+        F_ts = F_t + m_cp_oa * self.T_in + Q_supply_fan + self.Q_return_fan_required
         T_flo = F_ts / K_ts
         if T_flo > self.T_cool_sp:
             self.Q_required = K_ts * self.T_cool_sp - F_ts
@@ -308,7 +324,7 @@ class HVAC_SZW_system(Component):  # HVAC Single Zone Water system
     def _calculate_mixed_air(self):
         # Mixed air
         self.T_MA, self.w_MA, self.T_MAwb = self._mix_air(
-            self.F_OA, self.T_OA, self.w_OA, self.T_RA, self.w_RA
+            self.F_OA, self.T_in, self.w_in, self.T_RA, self.w_RA
         )
 
     def _mix_air(self, f, T1, w1, T2, w2):
@@ -539,9 +555,9 @@ class HVAC_SZW_system(Component):  # HVAC Single Zone Water system
 
     def _send_air_to_space(self):
         air_flow = {
-            "M_a": self.m_air_supply * self.F_OA,
-            "T_a": self.T_OA,
-            "w_a": self.w_OA,
+            "M_a": self.m_air_supply * self.F_OA if self.M_primary is None else self.M_primary,
+            "T_a": self.T_in,
+            "w_a": self.w_in,
             "Q_s": self.Q_eq,
             "M_w": self.M_w,
         }

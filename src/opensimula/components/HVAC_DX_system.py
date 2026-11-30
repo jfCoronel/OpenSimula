@@ -59,6 +59,14 @@ class HVAC_DX_system(Component):
         if self.parameter("spaces").value == "not_defined":
             msg = f"{self.parameter('name').value}, must define its space."
             errors.append(Message(msg, "ERROR"))
+        # Primary air to the inlet of the unit: it is its outdoor air
+        from opensimula.components.HVAC_MZW_system import primary_air_to_terminal, _not_zero
+        space = self.parameter("spaces").component
+        if space is not None and primary_air_to_terminal(self.project(), space):
+            if _not_zero(self.parameter("outdoor_air_fraction").value) or self.parameter("economizer").value != "NO":
+                msg = (f"{self.parameter('name').value}, its zone gets primary air at the inlet of the unit "
+                       "(supply_to TERMINAL): outdoor_air_fraction must be 0 and economizer NO.")
+                errors.append(Message(msg, "ERROR"))
         # Test file_met defined
         if self.project().parameter("simulation_file_met").value == "not_defined":
             msg = f"{self.parameter('name').value}, file_met must be defined in the project 'simulation_file_met'."
@@ -89,6 +97,8 @@ class HVAC_DX_system(Component):
         self.variable("T_OA").values[time_index] = self._T_odb
         self.variable("T_OAwb").values[time_index] = self._T_owb
         self._outdoor_rho = 1/sicro.GetMoistAirVolume(self._T_odb,self._w_o/1000,self.props["ATM_PRESSURE"])
+        # air entering by the outdoor air inlet: outdoor air, or the primary air
+        self._T_oa, self._w_oa, self._M_primary = self._T_odb, self._w_o, None
         # variables dictonary
         var_dic = self.get_parameter_variable_dictionary(time_index)
 
@@ -114,6 +124,11 @@ class HVAC_DX_system(Component):
         super().iteration(time_index, date, daylight_saving, n_iter)
         space_air = {"M_a": 0, "T_a": 0, "w_a":0, "Q_s":0, "M_w":0 }
         if self._on_off:
+            primary = self._space.take_primary_air(self._air_flow * self.props["RHO_A"])
+            if primary is not None:
+                self._M_primary = primary["M_a"]
+                self._T_oa, self._w_oa = primary["T_a"], primary["w_a"]
+                self._f_oa = self._outdoor_air_fraction = self._M_primary / (self._air_flow * self.props["RHO_A"])
             self._T_space = self._space.variable("temperature").values[time_index]
             self._w_space = self._space.variable("abs_humidity").values[time_index]
             # Calculate Q_required
@@ -127,9 +142,9 @@ class HVAC_DX_system(Component):
 
     def _calculate_required_Q(self):
         K_t,F_t = self._space.get_thermal_equation(False)
-        m_cp_oa = self._air_flow * self._f_oa * self._rho_i * self.props["C_PA"]
+        m_cp_oa = self._m_oa() * self.props["C_PA"]
         K_ts = K_t + m_cp_oa
-        F_ts = F_t + m_cp_oa * self._T_odb + self._no_load_heat
+        F_ts = F_t + m_cp_oa * self._T_oa + self._no_load_heat
         T_flo = F_ts/K_ts
         if T_flo > self._T_cool_sp:
             self._Q_required =  K_ts * self._T_cool_sp - F_ts
@@ -176,7 +191,7 @@ class HVAC_DX_system(Component):
         Q_eq = self._equipment.get_fan_heat(0)
         M_w = 0
 
-        self._T_idb, self._w_i, self._T_iwb = self._mix_air(self._f_oa, self._T_odb, self._w_o, self._T_space, self._w_space)
+        self._T_idb, self._w_i, self._T_iwb = self._mix_air(self._f_oa, self._T_oa, self._w_oa, self._T_space, self._w_space)
         self._rho_i = 1/sicro.GetMoistAirVolume(self._T_idb,self._w_i/1000,self.props["ATM_PRESSURE"])
 
         if self._Q_required > 0: # Heating    
@@ -201,12 +216,18 @@ class HVAC_DX_system(Component):
         self._M_w = M_w
         self._f_load = f_load
 
-        air_flow = {"M_a": self._air_flow * self._f_oa * self._rho_i, 
-                    "T_a": self._T_odb, 
-                    "w_a":self._w_o, 
+        air_flow = {"M_a": self._m_oa(),
+                    "T_a": self._T_oa,
+                    "w_a": self._w_oa,
                     "Q_s": Q_eq, 
                     "M_w":self._M_w }
         return air_flow  
+
+    def _m_oa(self):
+        """Mass flow of the air entering by the outdoor air inlet (kg/s)."""
+        if self._M_primary is not None:
+            return self._M_primary
+        return self._air_flow * self._f_oa * self._rho_i
 
     def _mix_air(self, f, T1, w1, T2, w2):
         T = f * T1 + (1-f)*T2

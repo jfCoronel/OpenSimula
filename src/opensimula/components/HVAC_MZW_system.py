@@ -10,6 +10,7 @@ from opensimula.Parameters import (
     Parameter_math_exp,
     Parameter_math_exp_list,
     Parameter_options,
+    Parameter_options_list,
 )
 from opensimula.Component import Component
 from opensimula.Variable import Variable
@@ -48,6 +49,8 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.add_parameter(
             Parameter_component("heat_recovery", "not_defined", ["Heat_recovery"])
         )
+        # where the air of each zone goes: to the zone, or to the inlet of its terminal
+        self.add_parameter(Parameter_options_list("supply_to", [], ["SPACE", "TERMINAL"]))
         self.add_parameter(Parameter_float("air_flow", 1, "m³/s", min=0))
         self.add_parameter(
             Parameter_float("return_air_flow", 1, "m³/s", min=0)
@@ -230,6 +233,14 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
                 f"{self.parameter('name').value}, must define its reheat water system."
             )
             errors.append(Message(msg, "ERROR"))
+        # Primary air to the terminals: constant volume without reheat
+        supply_to = self.parameter("supply_to").value
+        if supply_to and len(supply_to) not in (1, len(self.parameter("spaces").value)):
+            msg = f"{self.parameter('name').value}, supply_to must have one value for each space (or one for all of them)."
+            errors.append(Message(msg, "ERROR"))
+        if "TERMINAL" in supply_to and (self.parameter("vav").value or self.parameter("reheat").value):
+            msg = f"{self.parameter('name').value}, supply_to TERMINAL needs constant volume without reheat."
+            errors.append(Message(msg, "ERROR"))
         # Test minimum outdoor air given only once
         if _not_zero(self.parameter("outdoor_air_fraction").value) and _not_zero(
             self.parameter("outdoor_air_flow").value
@@ -274,6 +285,10 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         self.supply_fan = self.parameter("supply_fan").component
         self.return_fan = self.parameter("return_fan").component
         self.heat_recovery = self.parameter("heat_recovery").component
+        supply_to = list(self.parameter("supply_to").value) or ["SPACE"]
+        if len(supply_to) == 1:
+            supply_to = supply_to * len(self.spaces)
+        self.to_terminal = [x == "TERMINAL" for x in supply_to]
         self.air_flow = self.parameter("air_flow").value
         self.return_air_flow = self.parameter("return_air_flow").value
         self.reheat_coils = self.parameter("reheat_coils").component
@@ -700,6 +715,8 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
             # Add maximun air flow as uncontrolled system
             air_flow["M_a"] = (self.air_flow * self.rho_CA * self.air_flow_fractions[i])
             space.add_uncontrol_system(air_flow)
+            if self.to_terminal[i]:  # for the inlet of the terminal (it takes it from the zone)
+                space.set_primary_air(air_flow)
             reheat_needed = True
             # VAV control
             if self.is_vav:
@@ -914,3 +931,15 @@ def _not_zero(expression):
         return float(expression) != 0
     except ValueError:  # Expression with variables
         return True
+
+def primary_air_to_terminal(project, space):
+    """True if an HVAC_MZW_system of the project sends its air to the inlet of the
+    terminal unit of the zone (``supply_to`` "TERMINAL")."""
+    for comp in project.component_list(comp_type="HVAC_MZW_system"):
+        spaces = comp.parameter("spaces").component
+        supply_to = list(comp.parameter("supply_to").value)
+        for i, sp in enumerate(spaces):
+            if sp is space and supply_to and \
+                    (supply_to[0] if len(supply_to) == 1 else supply_to[i] if i < len(supply_to) else "") == "TERMINAL":
+                return True
+    return False

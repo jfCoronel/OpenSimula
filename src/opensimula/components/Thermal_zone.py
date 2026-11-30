@@ -58,6 +58,38 @@ class Thermal_zone(Component):
         self.uncontrol_systems = []
         self.radiant_systems = {}  # name: (radiant heat W, distribution)
         self.control_system = {"M_a": 0, "T_a": 0, "w_a": 0, "Q_s": 0, "M_w": 0}
+        self.primary_air = None  # air of a primary air unit for the inlet of a terminal
+
+    def set_primary_air(self, system_dic):
+        """Air of a primary air unit (HVAC_MZW_system with ``supply_to`` "TERMINAL") for
+        the inlet of the terminal unit of the zone. The unit also gives it to the zone
+        as an uncontrolled system (with the same name), so that it reaches the zone
+        when no terminal takes it (e.g. the terminal is off).
+
+        Args:
+            system_dic (dict): keys name, M_a (kg/s), T_a (°C) and w_a (g/kg).
+        """
+        self.primary_air = dict(system_dic)
+
+    def take_primary_air(self, M_max=None):
+        """For a terminal unit: the primary air sent to its inlet, which then no longer
+        reaches the zone directly (the part above M_max, its air flow, still does).
+
+        Args:
+            M_max (float, optional): largest mass flow the terminal can take (kg/s).
+
+        Returns:
+            dict or None: keys M_a, T_a and w_a, None if there is no primary air.
+        """
+        p = self.primary_air
+        if p is None:
+            return None
+        M = p["M_a"] if M_max is None else min(p["M_a"], M_max)
+        self.del_uncontrol_system(p["name"])
+        if p["M_a"] - M > 1e-12:
+            self.add_uncontrol_system({"name": p["name"], "M_a": p["M_a"] - M, "T_a": p["T_a"],
+                                       "w_a": p["w_a"], "Q_s": 0, "M_w": 0})
+        return {"M_a": M, "T_a": p["T_a"], "w_a": p["w_a"]}
 
     def add_uncontrol_system(self, system_dic):
         """Add (or replace, by name) an uncontrolled system: air or heat supplied to the
