@@ -39,6 +39,7 @@ What each component reports (power at each time step):
 | Component | Carrier | Service |
 |---|---|---|
 | `HVAC_DX_system` | ELECTRICITY | HEATING, COOLING (compressor), AIR_TRANSPORT (indoor fan) |
+| `HVAC_MDX_system` | ELECTRICITY, AMBIENT | HEATING, COOLING (compressor, split by their loads with heat recovery), AIR_TRANSPORT (fans of the indoor units); AMBIENT: heat taken from the outdoor air |
 | | AMBIENT | HEATING: heat given minus compressor electricity |
 | `HVAC_SZW_system`, `HVAC_MZW_system` | ELECTRICITY | AIR_TRANSPORT (supply and return fans) |
 | | THERMAL | HEATING_WITHOUT_EQUIPMENT, COOLING_WITHOUT_EQUIPMENT: heat of the coils with `water_source` (or `reheat_water_source`) "UNKNOWN" |
@@ -55,7 +56,7 @@ AMBIENT is the energy heat pumps take from the environment while heating (none i
 
 #### Parameters
 
-- **components** [_component_list_, default = []]: Systems to count (`HVAC_DX_system`, `HVAC_SZW_system`, `HVAC_MZW_system`, `HVAC_perfect_system`, `HVAC_water_generator`, `HVAC_water_system`, `HVAC_water_circuit`). Empty: all those of the project.
+- **components** [_component_list_, default = []]: Systems to count (`HVAC_DX_system`, `HVAC_MDX_system`, `HVAC_SZW_system`, `HVAC_MZW_system`, `HVAC_perfect_system`, `HVAC_water_generator`, `HVAC_water_system`, `HVAC_water_circuit`). Empty: all those of the project.
 - **zones** [_component_list_, default = []]: `Space` or `Load_space` whose floor area is the reference area and whose lighting and equipment are counted. Empty: all those of the project.
 - **reference_area** [_float_, unit = "m²", default = 0, min = 0]: Area of the indicators per m². 0: the sum of the `floor_area` of the zones.
 - **equipment_carrier** [_option_, default = "ELECTRICITY", options = ["ELECTRICITY", "NATURAL_GAS", "LPG", "DIESEL", "BIOMASS"]]: Carrier of the equipment of the spaces (their other gains).
@@ -114,7 +115,7 @@ energy.report(water_transport="BY_MODE")
 
 ### Comfort_indicators
 
-Hours each zone is outside the setpoints of the system that controls it. For every zone it takes the heating and cooling setpoints of its system (`HVAC_DX_system`, `HVAC_SZW_system`, `HVAC_perfect_system`; `HVAC_MZW_system` gives each zone its `spaces_setpoint`) and counts the hours its air temperature is above the cooling setpoint or below the heating setpoint by more than a tolerance.
+Hours each zone is outside the setpoints of the system that controls it. For every zone it takes the heating and cooling setpoints of its system (`HVAC_DX_system`, `HVAC_SZW_system`, `HVAC_perfect_system`; `HVAC_MDX_system` gives each zone its own setpoints; `HVAC_MZW_system` gives each zone its `spaces_setpoint`) and counts the hours its air temperature is above the cooling setpoint or below the heating setpoint by more than a tolerance.
 
 #### Parameters
 

@@ -194,6 +194,117 @@ supplied at a given instant divided by the cooling or heating capacity at the cu
 - __w_SA__ [g/kg]: Supply air absolute humidity.
 - __efficiency_degradation__ [frac]: EER or COP degradation factor obtained from the _EER_expression_ or _COP_expression_ of the equipment.
 
+### MDX_outdoor_unit
+
+Outdoor unit of a multizone direct expansion system (multisplit, VRF), used by an `HVAC_MDX_system`. Only manufacturer data: its nominal capacities and powers and the expressions that correct them at other conditions, as those of the CALENER-GT catalogue (HULC).
+
+At given conditions the capacity is the nominal one times the capacity expression; the power at full load the nominal one times the power expression; and at part load the power at full load times the part load expression, a function of _F_load_, the load of the outdoor unit over its capacity at those conditions. The capacity expressions also correct the capacities of the indoor units (`MDX_indoor_unit`), each one with the air entering it.
+
+#### Parameters
+- **nominal_cooling_capacity** [_float_, unit = "W", default = 0, min = 0]: Total cooling capacity at the nominal cooling conditions. 0: the unit does not cool.
+- **nominal_cooling_power** [_float_, unit = "W", default = 0, min = 0]: Electric power of the unit (compressor, outdoor fan) cooling at full load at the nominal conditions; the indoor fans are in the indoor units.
+- **cooling_capacity_expression** [_math_exp_, unit = "frac", default = "1"]: Cooling capacity over the nominal one at the conditions; usually of _T_iwb_ and _T_odb_ (capTotRef_T in HULC).
+- **cooling_power_expression** [_math_exp_, unit = "frac", default = "1"]: Power at full load over the nominal one at the conditions, cooling (conRef_T).
+- **cooling_part_load_expression** [_math_exp_, unit = "frac", default = "F_load"]: Power at part load over the power at full load at the same conditions, a function of _F_load_ (conRef_FCP). The default, F_load, is a power proportional to the load.
+- **nominal_heating_capacity** [_float_, unit = "W", default = 0, min = 0]: Heating capacity at the nominal heating conditions. 0: the unit does not heat.
+- **nominal_heating_power** [_float_, unit = "W", default = 0, min = 0]: Electric power of the unit heating at full load at the nominal conditions.
+- **heating_capacity_expression** [_math_exp_, unit = "frac", default = "1"]: Heating capacity over the nominal one at the conditions; usually of _T_idb_ and _T_owb_ (capCal_T).
+- **heating_power_expression** [_math_exp_, unit = "frac", default = "1"]: Power at full load over the nominal one at the conditions, heating (conCal_T).
+- **heating_part_load_expression** [_math_exp_, unit = "frac", default = "F_load"]: Power at part load over the power at full load at the same conditions, heating (conCal_FCP).
+- **expression_max_values** [_float-list_, unit = "-", default = [60, 30, 60, 30, 1]]: Maximum values of the variables in the expressions, in the order [_T_idb_, _T_iwb_, _T_odb_, _T_owb_, _F_load_]; a larger value is replaced by the maximum.
+- **expression_min_values** [_float-list_, unit = "-", default = [0, 0, -30, -30, 0]]: Minimum values of the variables in the expressions, in the same order.
+
+The expressions can use these variables:
+
+- _T_idb_ [ºC], _T_iwb_ [ºC]: Dry and wet bulb temperatures of the air entering the indoor units (for the outdoor unit, the mean of those of the indoor units in the mode, weighted by their loads; for an indoor unit, its own).
+- _T_odb_ [ºC], _T_owb_ [ºC]: Outdoor dry and wet bulb temperatures.
+- _F_load_ [frac]: Load of the outdoor unit over its capacity at the conditions (part load expressions).
+
+### MDX_indoor_unit
+
+Indoor unit of a multizone direct expansion system, used by an `HVAC_MDX_system` (one for each zone). Only manufacturer data. Its capacities at other conditions are the nominal ones times the capacity expressions of the outdoor unit of the system, evaluated with the air entering this unit; its sensible cooling capacity, times its own expression. When the sensible capacity is larger than the total one the coil is dry and the total capacity is the sensible one: the sensible expression should grow as the air gets drier (lower _T_iwb_), as capSenRef_T of HULC, so that a coil cooling a zone without moisture gains stops drying it.
+
+#### Parameters
+- **nominal_air_flow** [_float_, unit = "m³/s", default = 0.2, min = 0]: Supply air flow of the unit.
+- **nominal_total_cooling_capacity** [_float_, unit = "W", default = 0, min = 0]: Total cooling capacity at the nominal cooling conditions.
+- **nominal_sensible_cooling_capacity** [_float_, unit = "W", default = 0, min = 0]: Sensible cooling capacity at the nominal cooling conditions (not larger than the total one).
+- **sensible_cooling_capacity_expression** [_math_exp_, unit = "frac", default = "1"]: Sensible cooling capacity over the nominal one at the conditions; usually of _T_iwb_, _T_idb_ and _T_odb_ (capSenRef_T in HULC), the same variables as the expressions of `MDX_outdoor_unit`.
+- **nominal_heating_capacity** [_float_, unit = "W", default = 0, min = 0]: Heating capacity at the nominal heating conditions.
+- **fan_power** [_float_, unit = "W", default = 0, min = 0]: Electric power of the fan of the unit, added as heat to the air.
+- **fan_operation** [_option_, default = "CONTINUOUS", options = ["CONTINUOUS", "CYCLING"]]: "CONTINUOUS": the fan runs whenever the unit is on, also without load. "CYCLING": the fan runs the part of the time the unit gives heat or cold (its power times its part load).
+
+### HVAC_MDX_system
+
+Multizone direct expansion system: an outdoor unit (`MDX_outdoor_unit`) and one indoor unit (`MDX_indoor_unit`) for each zone (`Space` or `Load_space`): a multisplit, or a system with variable refrigerant flow (VRF).
+
+Each indoor unit controls its zone. It mixes its outdoor air (`outdoor_air_flows`) with the air of the zone and gives the heat or the cold that holds the heating or cooling setpoint of the zone, up to its capacity at the conditions. The outdoor unit limits the sum: if the loads of the indoor units in a mode are larger than its capacity in that mode, all of them are reduced in the same proportion (`F_capacity_heating`, `F_capacity_cooling`). The power of the compressor follows from the load of the outdoor unit, its capacity at the conditions, with the temperatures of the air entering the indoor units weighted by their loads, and its part load expression.
+
+The `mode` sets what the system does when some zones need heat and others cold:
+
+- "LOAD_PRIORITY": one mode in each time step, that of the larger demand; the zones that need the other one are not served (their units only run their fans).
+- "COOLING_PRIORITY" / "HEATING_PRIORITY": one mode in each time step, cooling (heating) whenever a zone needs it, the other mode only when no zone needs it.
+- "HEAT_RECOVERY": each indoor unit heats or cools as its zone needs (heat recovery VRF, three pipes). The compressor works in the mode of the larger load, with the power of that mode, and the outdoor unit gives the outdoor air the rest of the balance of the refrigerant, Q_outdoor = Q_cooling + P − Q_heating: when the cold dominates it rejects the heat that the heated zones do not take (their heat comes free from the condenser); when the heat dominates it takes from the outdoor air the heat that the cooled zones do not give.
+
+For the indicators, the electricity of the compressor goes to heating and cooling (split by their loads when both are given), the fans to air transport, and the heat taken from the outdoor air (−Q_outdoor, when negative) is ambient energy of the heating.
+
+#### Parameters
+- **outdoor_unit** [_component_, default = "not_defined", component type = MDX_outdoor_unit]: Outdoor unit.
+- **spaces** [_component-list_, default = [], component type = Space or Load_space]: Zones served, one for each indoor unit.
+- **indoor_units** [_component-list_, default = [], component type = MDX_indoor_unit]: Indoor unit of each zone, in the order of spaces (the same unit can be used for several zones).
+- **outdoor_air_flows** [_float-list_, unit = "m³/s", default = []]: Outdoor air of each indoor unit, mixed with the air of its zone before its coil (at most its air flow). []: none; one value: the same for all the units.
+- **input_variables** [_variable_list_, default = []]: Variables of other components used in the expressions.
+- **heating_setpoints** [_math_exp_list_, unit = "°C", default = ["20"]]: Heating setpoint of each zone; one value: the same for all of them.
+- **cooling_setpoints** [_math_exp_list_, unit = "°C", default = ["25"]]: Cooling setpoint of each zone; one value: the same for all of them.
+- **units_on_off** [_math_exp_list_, unit = "on/off", default = ["1"]]: If 0, that indoor unit is off; one value: the same for all of them.
+- **system_on_off** [_math_exp_, unit = "on/off", default = "1"]: If 0, the whole system is off.
+- **mode** [_option_, default = "LOAD_PRIORITY", options = ["LOAD_PRIORITY", "COOLING_PRIORITY", "HEATING_PRIORITY", "HEAT_RECOVERY"]]: What the system does when some zones need heat and others cold (see above).
+
+**Example** (the multisplit 4×1 of a HULC building, with the "Defecto" curves of the catalogue):
+<pre><code class="python">
+...
+
+pro.new_component("MDX_outdoor_unit", "outdoor").set_parameters({
+    "nominal_cooling_capacity": 11000, "nominal_cooling_power": 4400,
+    "cooling_capacity_expression": "0.880785 + 0.0142476*T_iwb + 0.000554364*T_iwb**2 - 0.00755806*T_odb + 3.29832e-05*T_odb**2 - 0.000191711*T_iwb*T_odb",
+    "cooling_power_expression": "0.11178 + 0.0284933*T_iwb - 0.000411156*T_iwb**2 + 0.0214143*T_odb + 0.000161125*T_odb**2 - 0.000679104*T_iwb*T_odb",
+    "cooling_part_load_expression": "0.20123 - 0.0312175*F_load + 1.9505*F_load**2 - 1.12051*F_load**3",
+    "nominal_heating_capacity": 11600, "nominal_heating_power": 4300,
+    "heating_capacity_expression": "0.814741 + 0.0306826*T_owb + 3.23028e-05*T_owb**2",
+    "heating_power_expression": "1.20122 - 0.0400633*T_owb + 0.0010877*T_owb**2",
+    "heating_part_load_expression": "0.0856522 + 0.938814*F_load - 0.183436*F_load**2 + 0.15897*F_load**3"})
+pro.new_component("MDX_indoor_unit", "unit_4kW").set_parameters({
+    "nominal_air_flow": 0.333, "nominal_total_cooling_capacity": 4000,
+    "nominal_sensible_cooling_capacity": 3200, "nominal_heating_capacity": 4200, "fan_power": 40,
+    "sensible_cooling_capacity_expression": "0.500602 - 0.0464383*T_iwb - 0.00032472*T_iwb**2 + 0.0699578*T_idb - 3.42756e-05*T_idb**2 - 0.0132021*T_odb + 7.93065e-05*T_odb**2"})
+...
+pro.new_component("HVAC_MDX_system", "multisplit").set_parameters({
+    "outdoor_unit": "outdoor", "spaces": ["room_1", "room_2", "room_3", "room_4"],
+    "indoor_units": ["unit_3kW", "unit_2kW", "unit_2kW", "unit_4kW"],
+    "heating_setpoints": ["21"], "cooling_setpoints": ["25"]})
+</code></pre>
+
+#### Variables
+
+- __mode__ [flag]: Mode of the compressor: heating (1), cooling (-1), no load or off (0).
+- __T_OA__ [ºC]: Outdoor air dry bulb temperature.
+- __Q_heating__ [W]: Heat given by the indoor units heating (coils).
+- __Q_cooling__ [W]: Cold given by the indoor units cooling, sensible + latent (coils).
+- __Q_outdoor__ [W]: Heat of the outdoor unit to the outdoor air, Q_cooling + compressor_power − Q_heating: positive when it rejects heat, negative when it takes it.
+- __F_load__ [frac]: Load of the outdoor unit over its capacity at the conditions, in the mode of the compressor.
+- __F_capacity_heating__, __F_capacity_cooling__ [frac]: Part of the loads of the indoor units given in each mode, 1 unless the outdoor unit is short of capacity.
+- __compressor_power__ [W]: Electric power of the outdoor unit.
+- __fan_power__ [W]: Electric power of the fans of the indoor units.
+- __power__ [W]: compressor_power + fan_power.
+- __COP__ [frac]: Q_heating / compressor_power, when the compressor heats.
+- __EER__ [frac]: Q_cooling / compressor_power, when the compressor cools.
+- __state_i__ [flag]: Operation of the indoor unit of zone i (0 the first one): off (0), heating (1), heating at maximum capacity (2), cooling (-1), cooling at maximum capacity (-2), only the fan (3).
+- __heating_setpoint_i__, __cooling_setpoint_i__ [°C]: Setpoints of zone i.
+- __Q_sensible_i__ [W]: Sensible heat of the coil of the indoor unit i, positive heating and negative cooling.
+- __Q_latent_i__ [W]: Latent heat removed by the coil of the indoor unit i.
+- __F_load_i__ [frac]: Part load of the indoor unit i.
+- __T_SA_i__ [ºC]: Supply air temperature of the indoor unit i.
+- __fan_power_i__ [W]: Electric power of the fan of the indoor unit i.
+
 ### Water_coil
 
 Component to define water coil equipment for air heating or cooling. 

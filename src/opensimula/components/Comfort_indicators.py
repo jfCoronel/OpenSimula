@@ -14,7 +14,7 @@ from opensimula.Variable import Variable
 from opensimula.comfort import Comfort_report
 
 ZONE_TYPES = ["Space", "Load_space"]
-SYSTEM_TYPES = ["HVAC_DX_system", "HVAC_SZW_system", "HVAC_MZW_system", "HVAC_perfect_system"]
+SYSTEM_TYPES = ["HVAC_DX_system", "HVAC_MDX_system", "HVAC_SZW_system", "HVAC_MZW_system", "HVAC_perfect_system"]
 
 
 class Comfort_indicators(Component):

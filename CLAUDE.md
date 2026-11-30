@@ -125,6 +125,7 @@ Parameters (src/opensimula/Parameters.py) provide type-safe configuration:
 
 #### HVAC Components
 - **HVAC_DX_system**: Direct expansion heating/cooling systems
+- **HVAC_MDX_system**: Multizone direct expansion (multisplit/VRF): `outdoor_unit` (MDX_outdoor_unit: capacity/power expressions vs temperatures and part load), one MDX_indoor_unit per zone (`spaces`, `indoor_units`, `outdoor_air_flows`), loads limited by the outdoor unit, `mode` LOAD/COOLING/HEATING_PRIORITY or HEAT_RECOVERY (Q_outdoor = Q_cooling + P − Q_heating)
 - **HVAC_SZW_system**: Single-zone water-based HVAC
 - **HVAC_MZW_system**: Multi-zone water-based HVAC
 - **HVAC_perfect_system**: Ideal loads system for testing
@@ -136,7 +137,7 @@ Parameters (src/opensimula/Parameters.py) provide type-safe configuration:
 - **Solar_collector**: Solar thermal collectors (EN ISO 9806), equipment of an HVAC_water_generator in a plant with a tank (not controllable: the plant always takes its heat); carrier SOLAR_THERMAL. `DHW_demand.preheat_system` preheats in series (solar tank + backup)
 - **HVAC_radiator_system** / **Radiator**: Radiators of a zone (EN 442 characteristic equation, outlet temperature from the water balance) fed by a plant or circuit; thermostatic valve or none; an uncontrolled system of the zone; `radiant_fraction` to the surfaces (Building.radiant_response: distribution by area or floor/ceiling/walls, LW radiosity, response of the air) or to the mass of a Load_space, via `Thermal_zone.radiant_to_air()` / `add_radiant_system()`
 - **HVAC_radiant_floor_system**: Radiant floor/ceiling: pipes in the source plane of the construction of its `surfaces` (`Construction.source_layer`, source transfer functions); effectiveness water–plane (EN ISO 11855 resistances), proportional thermostat (`throttling_range`); sets `Building_surface.source_flux`, the building adds it to the surface equations (`Building.source_response`, `source_temperatures`)
-- **DX_unit**, **Water_coil**, **Fan**, **Pump**, **Chiller_heat_pump**, **Boiler**: Equipment models (manufacturer data, used by the systems)
+- **DX_unit**, **MDX_outdoor_unit**, **MDX_indoor_unit**, **Water_coil**, **Fan**, **Pump**, **Chiller_heat_pump**, **Boiler**: Equipment models (manufacturer data, used by the systems)
 
 #### Schedule Components
 - **Day_schedule**: Daily schedules with time steps and values
