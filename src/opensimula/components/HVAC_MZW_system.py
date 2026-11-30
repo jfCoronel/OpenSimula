@@ -573,12 +573,13 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
 
         if on_economizer:
             if self.Q_required < 0:
+                # more outdoor air in place of return air: the mixed air changes by
+                # (T_OA - T_RA) per unit of outdoor air fraction
                 mrhocp = self.m_air_supply * self.props["C_PA"]
-                Q_rest_oa = mrhocp * (1 - self.F_OA) * (self.T_OA - self.T_cool_sp)
+                Q_rest_oa = mrhocp * (1 - self.F_OA) * (self.T_OA - self.T_RA)
                 if Q_rest_oa < self.Q_required:
-                    #self.F_OA += self.Q_required / (mrhocp * (self.T_OA - self.T_cool_sp))
-                    self.F_econo = self.Q_required / (mrhocp * (self.T_OA - self.T_cool_sp))
-                    self._Q_required = 0
+                    # the outdoor air that brings the mixed air to the setpoint
+                    self.F_econo = self.Q_required / (mrhocp * (self.T_OA - self.T_RA))
                 else:
                     if (self.parameter("economizer").value== "TEMPERATURE_NOT_INTEGRATED"):
                         self.F_econo = 0.0
