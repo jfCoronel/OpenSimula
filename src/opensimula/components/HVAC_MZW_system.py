@@ -429,7 +429,9 @@ class HVAC_MZW_system(Component):  # HVAC Multizone Water system
         return (T, w, T_wb)
 
     def _calculate_required_Q(self):
-        # Calculate the required Q to mantain the supply air temperature
+        # Calculate the required Q to mantain the supply air temperature (0 when the
+        # mixed air is between the setpoints)
+        self.Q_required = 0
         T_with_fan = (
             self._get_fan_power("supply", self.F_load, self.F_flow_total)
             /(self.m_air_supply*self.props["C_PA"])
