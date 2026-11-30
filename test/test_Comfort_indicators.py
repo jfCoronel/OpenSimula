@@ -118,3 +118,39 @@ def test_report_as_html(dx):
     html = dx.component("comfort").report()._repr_html_()
     assert html.count("<table") == 2
     assert "Hours outside the setpoints" in html and "Sep 2001" in html
+
+
+def test_zone_with_radiators_and_a_cooling_system():
+    """The setpoints of all the systems of a zone: heating of the radiators (short of
+    capacity with water at 45 °C) and cooling of another system."""
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    from test_radiators import office, simulate as simulate_radiators
+    data = office(water="45", units=1, cooling=True, days=14)
+    for c in data["components"]:
+        if c["name"] == "cooler":
+            c["cooling_setpoint"] = "23"
+    data["components"].append({"type": "Comfort_indicators", "name": "comfort"})
+    pro = simulate_radiators(data)
+    comfort = pro.component("comfort")
+    control = next(iter(comfort._controls().values()))
+    assert np.all(control.heating_setpoint == 20) and np.all(control.cooling_setpoint == 23)
+    T = np.asarray(values(pro, "office", "temperature"))
+    flag = np.asarray(values(pro, "comfort", "outside_office"))
+    # one radiator with water at 45 °C cannot hold 20 °C: hours below counted
+    assert np.any(flag == -1)
+    assert np.array_equal(flag == -1, T < 20 - 0.5)
+    # the cooling system holds 23 °C
+    assert not np.any(flag == 1) and T.max() < 23 + 0.01
+
+
+def test_several_systems_combined_by_time_step():
+    from opensimula.comfort import Zone_control
+    from opensimula.components.Comfort_indicators import _combine
+    zone = object()
+    a = Zone_control(zone, np.array([20.0, 20, 20]), np.full(3, np.inf), np.array([True, False, True]))
+    b = Zone_control(zone, np.array([18.0, 18, -50]), np.array([25.0, 26, 24]), np.array([True, True, False]))
+    c = _combine([a, b])
+    assert list(c.heating_setpoint) == [20, 18, 20]
+    assert list(c.cooling_setpoint) == [25, 26, np.inf]
+    assert list(c.on) == [True, True, True]

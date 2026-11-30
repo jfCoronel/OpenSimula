@@ -11,17 +11,18 @@ from opensimula.Parameters import (
     Parameter_variable_list,
 )
 from opensimula.Variable import Variable
-from opensimula.comfort import Comfort_report
+from opensimula.comfort import Comfort_report, Zone_control
 
 ZONE_TYPES = ["Space", "Load_space"]
-SYSTEM_TYPES = ["HVAC_DX_system", "HVAC_MDX_system", "HVAC_SZW_system", "HVAC_MZW_system", "HVAC_perfect_system"]
 
 
 class Comfort_indicators(Component):
     """Hours each zone is outside the setpoints of the system that controls it.
 
     For every zone (Space or Load_space) it takes the heating and cooling setpoints
-    of its system (`get_zone_setpoints()`) and counts the hours its air temperature
+    of its systems (`get_zone_setpoints()`; with several, e.g. radiators and a cooling
+    system, at each time step the highest heating setpoint and the lowest cooling
+    setpoint of those that are on) and counts the hours its air temperature
     is above the cooling setpoint or below the heating setpoint by more than a
     tolerance (K; keep it above the convergence of the zones, 0.01 K, or the hours
     held at the setpoint would count). Hours are counted while the system is on (`only_system_on`) and the
@@ -68,13 +69,15 @@ class Comfort_indicators(Component):
         return zones
 
     def _controls(self):
-        """{zone: Zone_control} of the systems of the project (the first one found)."""
-        controls = {}
+        """{zone: Zone_control} of the systems of the project. A zone with several
+        systems (e.g. radiators for heating and a system for cooling) gets, at each time
+        step, the highest heating setpoint and the lowest cooling setpoint of the
+        systems that are on, and is on when any of them is."""
+        by_zone = {}
         for comp in self.project().component_list():
-            if type(comp).__name__ in SYSTEM_TYPES:
-                for control in comp.get_zone_setpoints():
-                    controls.setdefault(id(control.zone), control)
-        return controls
+            for control in comp.get_zone_setpoints():
+                by_zone.setdefault(id(control.zone), []).append(control)
+        return {key: _combine(controls) for key, controls in by_zone.items()}
 
     # ______________________ Simulation ______________________
 
@@ -211,3 +214,15 @@ class Comfort_indicators(Component):
             notes.append("Zones with no system controlling them: " + ", ".join(free) + ".")
         return Comfort_report(f"Comfort indicators: {self.parameter('name').value}",
                               table, month, summary, notes)
+
+
+def _combine(controls):
+    """One Zone_control from those of several systems of the same zone."""
+    if len(controls) == 1:
+        return controls[0]
+    on = [np.asarray(c.on, dtype=bool) for c in controls]
+    heating = np.max([np.where(o, np.asarray(c.heating_setpoint, dtype=float), -np.inf)
+                      for c, o in zip(controls, on)], axis=0)
+    cooling = np.min([np.where(o, np.asarray(c.cooling_setpoint, dtype=float), np.inf)
+                      for c, o in zip(controls, on)], axis=0)
+    return Zone_control(controls[0].zone, heating, cooling, np.any(on, axis=0))
