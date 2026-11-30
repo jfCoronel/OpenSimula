@@ -2,7 +2,9 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
-### Next version (not released yet)
+### 0.12.0 (November 30, 2026)
+
+All the HVAC systems of the plan for the importers of the next version: radiators and radiant panels, radiant floor with an active layer in the floor construction, multizone direct expansion (multisplit, VRF) with heat recovery, ventilation with heat recovery and primary air units, which can send their air to the inlet of the terminal units. Projects of 0.11 run unchanged (no parameter or variable has a new name), but some results change: see [Upgrading from 0.11](#upgrading-from-011).
 
 #### New
 
@@ -12,12 +14,20 @@ This is the list of changes to opensimula between each release. For full details
 - **Ventilation with heat recovery and primary air units**: new equipment `Heat_recovery` (sensible and latent effectiveness, bypass towards the supply setpoints, power) in the `HVAC_MZW_system`, between the outdoor air and the air exhausted through it. An `HVAC_MZW_system` without coils and with constant volume is a ventilation or primary air unit for zones with their own systems; it no longer gives `Comfort_indicators` setpoints for zones it does not control (constant volume without reheat).
 - **Primary air to the terminal units**: `supply_to` of the `HVAC_MZW_system`, "SPACE" or "TERMINAL" for each zone: the primary air goes to the inlet of the terminal unit of the zone (`HVAC_DX_system`, `HVAC_SZW_system` or an indoor unit of an `HVAC_MDX_system`), whose outdoor air it is, as usual with VRF indoor units; to the zone directly while the terminal is off.
 
+- Documentation: schemes of the new systems (`HVAC_MDX_system`, `HVAC_radiator_system`, `HVAC_radiant_floor_system`) and of the heat recovery of the `HVAC_MZW_system`, and the diagram of the user guide with all of them.
+
 #### Fixes that change results
 
 - `HVAC_MZW_system`, economizer: the extra outdoor air was computed with the cooling supply setpoint in place of the return air temperature, so it took too much (up to several times): the mixed air went below the setpoint and the heating coil had to heat what the economizer had overcooled. Now it takes the outdoor air that brings the mixed air to the setpoint. The ASHRAE 140 cases with an economizer in an `HVAC_MZW_system` (AE326, AE345, AE426, AE445) do not change: with their constant weather the economizer is always fully open.
 - `HVAC_MZW_system`: with the mixed air between the supply setpoints the coils kept the load of the previous iteration (or failed in the first time step); now they give none. No results change in the ASHRAE 140 cases nor in the test projects; it matters for units whose mixed air falls between the setpoints, e.g. primary air units.
 - `Comfort_indicators` (and the hours outside setpoint of `CTE_compliance`): the zones heated by `HVAC_radiator_system` or `HVAC_radiant_floor_system` were not counted with their heating setpoint, and a zone with several systems took only the setpoints of the first one found. Now every system of the zone counts: at each time step the highest heating setpoint and the lowest cooling setpoint of the systems that are on.
 - `Space` and `Load_space`: `u_system_sensible_heat` (and `u_system_latent_heat`) did not include the direct heat (and water) of the uncontrolled systems, only that of their air: the reheat of `HVAC_MZW_system` was missing from them, and from the `unmet_sensible_heat` of a `Load_space`. Only these variables change: the balance of the zone already included that heat.
+
+#### Upgrading from 0.11
+
+1. **Comfort hours** (`Comfort_indicators`, and the hours outside setpoint of `CTE_compliance`): every system of a zone counts now. Zones heated by radiators or a radiant floor are counted with their heating setpoint, and a zone with several systems takes, at each time step, the highest heating setpoint and the lowest cooling setpoint of those that are on. An `HVAC_MZW_system` with constant volume and without reheat (e.g. a primary air unit) no longer gives setpoints for its zones: those of their terminal systems count.
+2. **`HVAC_MZW_system` with economizer**: when the economizer modulates, it now takes the outdoor air that brings the mixed air to the cooling supply setpoint (it took too much before): less reheat or heating.
+3. The results of the systems of 0.11 do not change otherwise (ASHRAE 140: no value changes).
 
 ### 0.11.0 (November 26, 2026)
 

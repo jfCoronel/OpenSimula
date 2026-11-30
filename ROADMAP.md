@@ -28,10 +28,17 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 - **0.12**: all the systems of the plan of 2026-11-24, released together: radiators and
   radiant panels (done: #92, #93), radiant floor with an active layer in the floor
   construction (option (b), done: #95, #96), multisplit / VRF (MDX, done: #97),
-  ventilation with heat recovery and primary-air AHU (heat recovery and primary air to the
-  inlet of the terminals done). No release in between: each step is merged (commit and push) and
-  goes into the "Next version" of the release notes.
+  ventilation with heat recovery and primary-air AHU (done: #99, #100), schemes (#101),
+  MZW economizer fix (#102). **Prepared 2026-11-30** in branch `release/0.12.0`.
 - **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC.
+
+## Where things stand (2026-11-30): 0.12.0 prepared
+
+- **v0.12.0** (2026-11-30), branch `release/0.12.0`: version in pyproject/uv.lock, CITATION
+  (version and date; the version DOI after Zenodo), release notes 0.12.0 with "Upgrading
+  from 0.11" (comfort hours of zones with several systems / emitters, MZW without
+  setpoints when it does not control, economizer), index. Then: PyPI (the user), GitHub
+  release `v0.12.0`, Zenodo DOI in CITATION. Next: 0.13, the importers (IDF phase 1, HULC).
 
 ## Where things stand (2026-11-26): 0.11.0 released
 

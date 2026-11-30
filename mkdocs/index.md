@@ -48,6 +48,6 @@ information generated during the simulation.
 
 ## Release notes
 
-__Current Version 0.11.0__ (November 26, 2026): domestic hot water and solar thermal on the water plants (demands, storage tanks, solar collectors, generators in series, DHW priority), variable water flow, energy and comfort indicators, verification of the Spanish CTE DB-HE (HE0 and HE4), and help in the app for every parameter and variable. One variable of the water plants has a new name (`Q_coils` is `Q_loads`).
+__Current Version 0.12.0__ (November 30, 2026): radiators and radiant panels, radiant floor with an active layer in the floor construction, multizone direct expansion (multisplit, VRF) with heat recovery, ventilation with heat recovery and primary air units (also to the inlet of the terminal units). Projects of 0.11 run unchanged; some comfort and economizer results change.
 
 The changes of every version, and how to upgrade from earlier ones, are in the [Release notes](release_notes.md).
