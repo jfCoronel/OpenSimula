@@ -115,7 +115,7 @@ energy.report(water_transport="BY_MODE")
 
 ### Comfort_indicators
 
-Hours each zone is outside the setpoints of the system that controls it. For every zone it takes the heating and cooling setpoints of its system (`HVAC_DX_system`, `HVAC_SZW_system`, `HVAC_perfect_system`; `HVAC_MDX_system` gives each zone its own setpoints; `HVAC_MZW_system` gives each zone its `spaces_setpoint`) and counts the hours its air temperature is above the cooling setpoint or below the heating setpoint by more than a tolerance.
+Hours each zone is outside the setpoints of the systems that serve it. For every zone it takes the heating and cooling setpoints of its systems (`HVAC_DX_system`, `HVAC_SZW_system`, `HVAC_perfect_system`; `HVAC_MDX_system` gives each zone its own setpoints; `HVAC_MZW_system` gives each zone its `spaces_setpoint`; `HVAC_radiator_system` and `HVAC_radiant_floor_system` only a heating setpoint). A zone with several systems, e.g. radiators for heating and another system for cooling, gets at each time step the highest heating setpoint and the lowest cooling setpoint of the systems that are on. It counts the hours its air temperature is above the cooling setpoint or below the heating setpoint by more than a tolerance.
 
 #### Parameters
 

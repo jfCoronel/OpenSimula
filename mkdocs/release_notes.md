@@ -12,6 +12,7 @@ This is the list of changes to opensimula between each release. For full details
 
 #### Fixes that change results
 
+- `Comfort_indicators` (and the hours outside setpoint of `CTE_compliance`): the zones heated by `HVAC_radiator_system` or `HVAC_radiant_floor_system` were not counted with their heating setpoint, and a zone with several systems took only the setpoints of the first one found. Now every system of the zone counts: at each time step the highest heating setpoint and the lowest cooling setpoint of the systems that are on.
 - `Space` and `Load_space`: `u_system_sensible_heat` (and `u_system_latent_heat`) did not include the direct heat (and water) of the uncontrolled systems, only that of their air: the reheat of `HVAC_MZW_system` was missing from them, and from the `unmet_sensible_heat` of a `Load_space`. Only these variables change: the balance of the zone already included that heat.
 
 ### 0.11.0 (November 26, 2026)
