@@ -7568,7 +7568,7 @@ var FAMILIES = [
   // any type starting with HVAC_, and the equipment
   ["other", "Other", "#8c959f", []]
 ];
-var EQUIPMENT = ["DX_unit", "Water_coil", "Fan", "Pump", "Chiller_heat_pump", "Boiler", "Water_tank", "Solar_collector", "Radiator", "MDX_outdoor_unit", "MDX_indoor_unit", "DHW_demand"];
+var EQUIPMENT = ["DX_unit", "Water_coil", "Fan", "Pump", "Chiller_heat_pump", "Boiler", "Water_tank", "Solar_collector", "Radiator", "MDX_outdoor_unit", "MDX_indoor_unit", "Heat_recovery", "DHW_demand"];
 function familyOf(type) {
   for (const [key, , , types] of FAMILIES) if (types.includes(type)) return key;
   if (type.startsWith("HVAC_") || EQUIPMENT.includes(type)) return "hvac";
