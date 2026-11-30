@@ -29,16 +29,20 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   radiant panels (done: #92, #93), radiant floor with an active layer in the floor
   construction (option (b), done: #95, #96), multisplit / VRF (MDX, done: #97),
   ventilation with heat recovery and primary-air AHU (done: #99, #100), schemes (#101),
-  MZW economizer fix (#102). **Prepared 2026-11-30** in branch `release/0.12.0`.
+  MZW economizer fix (#102). **Released 2026-11-30** (#103).
 - **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC.
 
-## Where things stand (2026-11-30): 0.12.0 prepared
+## Where things stand (2026-11-30): 0.12.0 released
 
-- **v0.12.0** (2026-11-30), branch `release/0.12.0`: version in pyproject/uv.lock, CITATION
-  (version and date; the version DOI after Zenodo), release notes 0.12.0 with "Upgrading
-  from 0.11" (comfort hours of zones with several systems / emitters, MZW without
-  setpoints when it does not control, economizer), index. Then: PyPI (the user), GitHub
-  release `v0.12.0`, Zenodo DOI in CITATION. Next: 0.13, the importers (IDF phase 1, HULC).
+- **v0.12.0 released (2026-11-30)**: PyPI, GitHub release `v0.12.0`, Zenodo version DOI
+  10.5281/zenodo.24682662 (in CITATION). Prepared in branch `release/0.12.0` (#103):
+  version in pyproject/uv.lock, CITATION, release notes 0.12.0 with "Upgrading from 0.11"
+  (comfort hours of zones with several systems / emitters, MZW without setpoints when it
+  does not control, economizer), index. Since 0.11: radiators and panels, radiant floor
+  (source layer), MDX with heat recovery, heat recovery and primary air units (also to
+  the terminals), schemes, fixes (comfort, MZW Q_required, economizer). PRs #92-#103.
+  ASHRAE 140 full check: 21929 values, 0 changed. Next: 0.13, the importers (IDF phase 1,
+  HULC).
 
 ## Where things stand (2026-11-26): 0.11.0 released
 
