@@ -148,3 +148,32 @@ def test_energy_and_comfort():
     control = next(iter(pro.component("comfort")._controls().values()))
     assert np.all(control.heating_setpoint == 21) and np.all(control.cooling_setpoint == 25)
     assert not np.any(v(pro, "comfort", "building_outside"))
+
+
+def test_effectiveness_expressions():
+    """The nominal effectiveness corrected by an expression of the flows and the inlet
+    temperatures: at twice the nominal flow, 0.7 * (1 - 0.2) = 0.56."""
+    data = project("NONE", days=2, latent=0.5)
+    for c in data["components"]:
+        if c["name"] == "recovery":
+            c.update({"nominal_air_flow": 0.1, "sensible_effectiveness_expression": "1 - 0.2*(F_o - 1)",
+                      "latent_effectiveness_expression": "1 + 0.01*(T_e - T_o)"})
+    pro = simulate(data)
+    T_OA, T_HR, T_RA = (v(pro, "ahu", k) for k in ("T_OA", "T_HR", "T_RA"))
+    cp = pro._sim_.props["C_PA"]
+    m_oa = v(pro, "ahu", "Q_heat_recovery") / (cp * (T_HR - T_OA))
+    m_ex = v(pro, "ahu", "m_exhaust_air_flow")
+    F_o = m_oa / pro._sim_.props["RHO_A"] / 0.1
+    assert np.allclose(F_o, 2, rtol=0.03)
+    eps = 0.7 * (1 - 0.2 * (F_o - 1))
+    assert np.allclose(T_HR, T_OA + eps * np.minimum(m_oa, m_ex) / m_oa * (T_RA - T_OA))
+    w_OA = np.asarray(pro.component("sevilla").variable("abs_humidity").values[:48], dtype=float)
+    eps_l = 0.5 * (1 + 0.01 * (T_RA - T_OA))
+    assert np.allclose(v(pro, "ahu", "w_HR"),
+                       w_OA + eps_l * np.minimum(m_oa, m_ex) / m_oa * (v(pro, "ahu", "w_RA") - w_OA))
+    # the default expressions: the nominal effectiveness, also with nominal_air_flow 0
+    recovery = pro.component("recovery")
+    recovery.parameter("sensible_effectiveness_expression").value = "1"
+    assert recovery.effectiveness(0.24, 5, 0.24, 22)[0] == pytest.approx(0.7)
+    recovery.parameter("sensible_effectiveness_expression").value = "3"
+    assert recovery.effectiveness(0.24, 5, 0.24, 22)[0] == 1.0  # at most 1

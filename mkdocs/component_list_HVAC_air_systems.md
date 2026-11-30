@@ -389,13 +389,22 @@ Air-to-air heat recovery (plate or rotary exchanger, enthalpy exchanger), used b
 
 T = T_OA + f·ε_s·(m_min / m_OA)·(T_RA − T_OA),  w = w_OA + f·ε_l·(m_min / m_OA)·(w_RA − w_OA),
 
-and the exhaust air gives the same heat. f (0 to 1) is the part of the recovery used. The effectiveness is that of the flows of the system (with unbalanced flows, on the smaller one); the pressure drop of the exchanger goes in the data of the fans.
+and the exhaust air gives the same heat. f (0 to 1) is the part of the recovery used. ε_s and ε_l are the nominal effectivenesses times their expressions, which may correct them with the inlet temperatures and the flows (with unbalanced flows the effectiveness applies to the smaller one); the result is kept between 0 and 1. The pressure drop of the exchanger goes in the data of the fans.
 
 #### Parameters
 - **sensible_effectiveness** [_float_, unit = "frac", default = 0.75, min = 0, max = 1]: Sensible effectiveness (plate exchangers 0.5-0.8, rotary 0.7-0.85).
 - **latent_effectiveness** [_float_, unit = "frac", default = 0, min = 0, max = 1]: Latent effectiveness (moisture); 0 for a sensible exchanger, about 0.5-0.75 for an enthalpy wheel or membrane.
+- **nominal_air_flow** [_float_, unit = "m³/s", default = 0, min = 0]: Air flow of the nominal effectivenesses, to compute _F_o_ and _F_e_. 0: both are 1.
+- **sensible_effectiveness_expression** [_math_exp_, unit = "frac", default = "1"]: Correction of the sensible effectiveness, a function of _T_o_, _T_e_, _F_o_ and _F_e_ (e.g. from the catalogue of the exchanger at other flows).
+- **latent_effectiveness_expression** [_math_exp_, unit = "frac", default = "1"]: Correction of the latent effectiveness, a function of the same variables.
 - **control** [_option_, default = "SUPPLY_SETPOINTS", options = ["NONE", "SUPPLY_SETPOINTS"]]: "NONE": always recovers (f = 1). "SUPPLY_SETPOINTS": a bypass gives only the recovery that brings the mixed air towards the supply setpoints of the system, up to them and no further, and none when it would move it away: e.g. in winter it heats the outdoor air up to the supply heating setpoint, and it does not heat the outdoor air when the system needs to cool it (free cooling, nights of summer).
 - **power** [_float_, unit = "W", default = 0, min = 0]: Electric power of the recovery while it works (wheel motor, controls).
+
+The expressions can use these variables:
+
+- _T_o_ [ºC]: Temperature of the outdoor air entering the recovery.
+- _T_e_ [ºC]: Temperature of the exhaust air entering the recovery (the return air).
+- _F_o_ [frac], _F_e_ [frac]: Outdoor and exhaust air flows over `nominal_air_flow` (1 if it is 0).
 
 **Example** (ventilation with heat recovery: 100 % outdoor air, no coils, the zones with their own systems):
 <pre><code class="python">

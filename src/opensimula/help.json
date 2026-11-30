@@ -3540,6 +3540,18 @@
      "text": "Latent effectiveness (moisture); 0 for a sensible exchanger, about 0.5-0.75 for an enthalpy wheel or membrane.",
      "unit": "frac"
     },
+    "latent_effectiveness_expression": {
+     "anchor": "heat_recovery-latent_effectiveness_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Correction of the latent effectiveness, a function of the same variables.",
+     "unit": "frac"
+    },
+    "nominal_air_flow": {
+     "anchor": "heat_recovery-nominal_air_flow",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Air flow of the nominal effectivenesses, to compute _F_o_ and _F_e_. 0: both are 1.",
+     "unit": "m³/s"
+    },
     "power": {
      "anchor": "heat_recovery-power",
      "page": "component_list_HVAC_air_systems/",
@@ -3550,6 +3562,12 @@
      "anchor": "heat_recovery-sensible_effectiveness",
      "page": "component_list_HVAC_air_systems/",
      "text": "Sensible effectiveness (plate exchangers 0.5-0.8, rotary 0.7-0.85).",
+     "unit": "frac"
+    },
+    "sensible_effectiveness_expression": {
+     "anchor": "heat_recovery-sensible_effectiveness_expression",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Correction of the sensible effectiveness, a function of _T_o_, _T_e_, _F_o_ and _F_e_ (e.g. from the catalogue of the exchanger at other flows).",
      "unit": "frac"
     }
    },
