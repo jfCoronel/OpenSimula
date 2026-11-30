@@ -1417,7 +1417,7 @@
     "outdoor_air_fraction": {
      "anchor": "hvac_dx_system-outdoor_air_fraction",
      "page": "component_list_HVAC_air_systems/",
-     "text": "Outdoor air flow fraction used for the simulation. The outside air is mixed with the return air from the room before it enters the indoor coil.",
+     "text": "Outdoor air flow fraction used for the simulation. The outside air is mixed with the return air from the room before it enters the indoor coil. If an HVAC_MZW_system sends its air to the inlet of this unit (supply_to \"TERMINAL\"), that primary air is the outdoor air of the unit: this parameter must be 0 (and no economizer).",
      "unit": "frac"
     },
     "spaces": {
@@ -1599,7 +1599,7 @@
     "outdoor_air_flows": {
      "anchor": "hvac_mdx_system-outdoor_air_flows",
      "page": "component_list_HVAC_air_systems/",
-     "text": "Outdoor air of each indoor unit, mixed with the air of its zone before its coil (at most its air flow). []: none; one value: the same for all the units.",
+     "text": "Outdoor air of each indoor unit, mixed with the air of its zone before its coil (at most its air flow). []: none; one value: the same for all the units. If an HVAC_MZW_system sends its air to the inlet of the unit of a zone (supply_to \"TERMINAL\"), that primary air is its outdoor air, and its value here must be 0.",
      "unit": "m³/s"
     },
     "outdoor_unit": {
@@ -1957,6 +1957,12 @@
      "page": "component_list_HVAC_air_systems/",
      "text": "Supply air heating setpoint temperature. The mathematical expression may contain any of the variables declared in the \"input_variables\" parameter.",
      "unit": "°C"
+    },
+    "supply_to": {
+     "anchor": "hvac_mzw_system-supply_to",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Where the air of each zone goes, one value for each space (or one for all of them; [] all \"SPACE\"). \"SPACE\": to the zone, as an uncontrolled system (or controlling it, with VAV or reheat). \"TERMINAL\": to the inlet of the terminal unit of the zone (HVAC_DX_system, HVAC_SZW_system or the indoor unit of an HVAC_MDX_system), whose outdoor air it is: the unit mixes it with the air of the zone before its coil, as usual with VRF indoor units. Only with constant volume and without reheat. When the terminal is off (or the zone has none) the air reaches the zone directly.",
+     "unit": ""
     },
     "system_on_off": {
      "anchor": "hvac_mzw_system-system_on_off",
@@ -2341,7 +2347,7 @@
     "outdoor_air_flow": {
      "anchor": "hvac_szw_system-outdoor_air_flow",
      "page": "component_list_HVAC_air_systems/",
-     "text": "Minimum outdoor air volumetric flow at return air conditions (where the air is exhausted), as an alternative to \"outdoor_air_fraction\" (only one of them can be used). The economizer can increase it.",
+     "text": "Minimum outdoor air volumetric flow at return air conditions (where the air is exhausted), as an alternative to \"outdoor_air_fraction\" (only one of them can be used). The economizer can increase it. If an HVAC_MZW_system sends its air to the inlet of this unit (supply_to \"TERMINAL\"), that primary air is the outdoor air of the unit: this parameter and \"outdoor_air_fraction\" must be 0 (and no economizer).",
      "unit": "m³/s"
     },
     "outdoor_air_fraction": {

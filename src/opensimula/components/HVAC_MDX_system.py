@@ -87,6 +87,14 @@ class HVAC_MDX_system(Component):
             if len(self.parameter(key).value) not in (0, 1, n):
                 errors.append(Message(f"Error: {name}, {key} must have one value for each space "
                                       "(or one for all of them)", "ERROR"))
+        from opensimula.components.HVAC_MZW_system import primary_air_to_terminal
+        flows = list(self.parameter("outdoor_air_flows").value)
+        for i, space in enumerate(self.parameter("spaces").component or []):
+            flow = flows[0] if len(flows) == 1 else flows[i] if i < len(flows) else 0
+            if space is not None and flow > 0 and primary_air_to_terminal(self.project(), space):
+                errors.append(Message(f"Error: {name}, {space.parameter('name').value} gets primary air at the "
+                                      "inlet of its indoor unit (supply_to TERMINAL): its outdoor_air_flows "
+                                      "must be 0", "ERROR"))
         if self.project().parameter("simulation_file_met").value == "not_defined":
             errors.append(Message(f"Error: {name}, file_met must be defined in the project "
                                   "'simulation_file_met'", "ERROR"))
@@ -153,19 +161,26 @@ class HVAC_MDX_system(Component):
         T_z = space.variable("temperature").values[time_index]
         w_z = space.variable("abs_humidity").values[time_index]
         V = unit.parameter("nominal_air_flow").value
-        V_oa = min(self.outdoor_air_flows[i], V)
-        f_oa = V_oa / V if V > 0 else 0.0
-        T_in = f_oa * self.T_odb + (1 - f_oa) * T_z
-        w_in = f_oa * self.w_o + (1 - f_oa) * w_z
+        # air entering by its outdoor air inlet: outdoor air, or the primary air of an
+        # HVAC_MZW_system sent to the inlet of the unit
+        primary = space.take_primary_air(V * props["RHO_A"])
+        if primary is None:
+            m_oa = min(self.outdoor_air_flows[i], V) * props["RHO_A"]
+            T_oa, w_oa = self.T_odb, self.w_o
+        else:
+            m_oa, T_oa, w_oa = primary["M_a"], primary["T_a"], primary["w_a"]
+        f_oa = m_oa / (V * props["RHO_A"]) if V > 0 else 0.0
+        T_in = f_oa * T_oa + (1 - f_oa) * T_z
+        w_in = f_oa * w_oa + (1 - f_oa) * w_z
         T_inwb = sicro.GetTWetBulbFromHumRatio(T_in, max(w_in, 1e-6) / 1000, props["ATM_PRESSURE"])
-        m_oa = V_oa * props["RHO_A"]
         q0 = unit.fan_power(0)
         q1 = unit.fan_power(1) - q0
         K, F = space.get_thermal_equation(False)
         K_t = K + m_oa * props["C_PA"]
-        F_t = F + m_oa * props["C_PA"] * self.T_odb + q0
+        F_t = F + m_oa * props["C_PA"] * T_oa + q0
         T_free = F_t / K_t
         z.update({"state": 3, "T_in": T_in, "w_in": w_in, "T_inwb": T_inwb, "m_oa": m_oa,
+                  "T_oa": T_oa, "w_oa": w_oa,
                   "m": V * props["RHO_A"], "q0": q0, "q1": q1})
         var_dic = self.outdoor.variables(T_in, T_inwb, self.T_odb, self.T_owb)
         if T_free < self.T_heat[i]:
@@ -257,7 +272,7 @@ class HVAC_MDX_system(Component):
             z["fan"] = fan
             z["Q_s"] = Q_s
             M_w = -z["Q_lat"] / self.props["LAMBDA"]
-            space.set_control_system({"M_a": z["m_oa"], "T_a": self.T_odb, "w_a": self.w_o,
+            space.set_control_system({"M_a": z["m_oa"], "T_a": z["T_oa"], "w_a": z["w_oa"],
                                       "Q_s": Q_s, "M_w": M_w})
         self.zones = zones
         return True

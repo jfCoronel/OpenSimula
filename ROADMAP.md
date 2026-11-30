@@ -28,8 +28,8 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 - **0.12**: all the systems of the plan of 2026-11-24, released together: radiators and
   radiant panels (done: #92, #93), radiant floor with an active layer in the floor
   construction (option (b), done: #95, #96), multisplit / VRF (MDX, done: #97),
-  ventilation with heat recovery and primary-air AHU (heat recovery done; primary air to
-  the inlet of the terminals next). No release in between: each step is merged (commit and push) and
+  ventilation with heat recovery and primary-air AHU (heat recovery and primary air to the
+  inlet of the terminals done). No release in between: each step is merged (commit and push) and
   goes into the "Next version" of the release notes.
 - **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC.
 
@@ -132,7 +132,12 @@ and indoor units `UT_ED_UnidadInterior` per zone). An importer of EnergyPlus IDF
    Q_required kept between iterations (own commit, no results change). **Next (agreed
    2026-11-30)**: primary air to the inlet of the terminal units (usual with VRF): MZW
    `supply_to` per zone SPACE / TERMINAL, the terminals of the zone (DX, SZW, MDX indoor
-   units) take it as their outdoor air; own PR.
+   units) take it as their outdoor air; own PR. **Done 2026-11-30** (branch
+   `feat/primary-air-terminals`): `Thermal_zone.set_primary_air` / `take_primary_air`
+   (the MZW also leaves it as an uncontrolled system, the terminal removes it when it
+   takes it: with the terminal off it reaches the zone); checks (terminal with own
+   outdoor air or economizer, MZW with VAV or reheat). Next: drawio schemes of the new
+   systems (MDX, radiators, radiant floor) in mkdocs/draws, as the existing ones.
 6. **EnergyPlus IDF importer, phase 1** (can run in parallel): geometry, constructions,
    `Schedule:Compact`, internal gains, infiltration, `ZoneHVAC:IdealLoadsAirSystem` →
    `HVAC_perfect_system`; validation with the BESTEST / ASHRAE 140 IDFs of EnergyPlus
