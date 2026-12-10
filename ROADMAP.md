@@ -56,6 +56,15 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   HEATING-SCHEDULE; space Z ignored; RECTANGLE horizontal surfaces without polygon lack
   ref_point/size; ventilation schedules created but not referenced.
 
+- **Optimization noted 2026-12-10 (agreed: after the merge of #105)**: the table of sunny
+  fractions (`Environment_3D._calculate_shadow_interpolation_table`, 36 azimuths × 18
+  altitudes from −85° to 85°) also computes the 8 rows with the sun below −5°, never used
+  for the direct radiation (only −5° matters, for the interpolation near the horizon):
+  skipping them would almost halve the time before the first step (example III of the
+  Guía DB-HE: ~100 s of ~7 min per year). Core change: own PR, ASHRAE 140 full check.
+  Check the "behind the polygon" fill of the table and the diffuse integral, which use
+  the whole grid.
+
 ## Where things stand (2026-11-30): 0.12.0 released
 
 - **v0.12.0 released (2026-11-30)**: PyPI, GitHub release `v0.12.0`, Zenodo version DOI
