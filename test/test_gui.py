@@ -56,10 +56,9 @@ def test_app_starts_empty(monkeypatch, tmp_path):
     defs = _run_app(monkeypatch, ["app.py"], tmp_path)
     assert defs["session"]["path"] is None
     assert defs["editor_widget"].value["components"] == []
-    # Save writes the name of the project (as edited) in the folder of the app
+    # Save proposes the name of the project with .json, in the folder of the app
+    assert defs["save_name"].value == "New project.json"
     assert defs["save_target"]() == tmp_path / "New project.json"
-    defs["editor_widget"].value = {**defs["editor_widget"].value, "name": "My building"}
-    assert defs["save_target"]() == tmp_path / "My building.json"
 
 
 def test_app_reports_a_bad_file(monkeypatch, tmp_path):

@@ -135,9 +135,14 @@ def _(mo, osm, pathlib):
     )
     hulc_weather = mo.ui.file_browser(
         initial_path=pathlib.Path.cwd(),
-        selection_mode="directory",
+        filetypes=[".met"],
         multiple=False,
-        label="Folder of the CTE weather files (zonaD3.met...): the one of the climate zone is used",
+        label="Weather file (.met)",
+    )
+    hulc_zone = mo.ui.checkbox(
+        value=True,
+        label="Use the climate zone of the project: the file of its zone in the folder of the "
+        "file chosen (the CTE weather files: zonaD3.met...)",
     )
     import_button = mo.ui.run_button(label="Import")
     mo.vstack([
@@ -151,6 +156,7 @@ def _(mo, osm, pathlib):
                 hulc_browser,
                 hulc_catalogue,
                 hulc_weather,
+                hulc_zone,
                 mo.hstack([import_button], justify="start"),
                 mo.md("<small>Materials, constructions, openings, geometry, schedules, space "
                       "conditions and ideal loads systems; the systems of HULC are not imported "
@@ -158,8 +164,8 @@ def _(mo, osm, pathlib):
             ]),
         }),
     ])
-    return (browser, found_catalogue, hulc_browser, hulc_catalogue, hulc_weather, import_button,
-            new_button, open_button)
+    return (browser, found_catalogue, hulc_browser, hulc_catalogue, hulc_weather, hulc_zone,
+            import_button, new_button, open_button)
 
 
 @app.cell(hide_code=True)
@@ -180,9 +186,11 @@ def _(
     hulc_browser,
     hulc_catalogue,
     hulc_weather,
+    hulc_zone,
     import_button,
     import_hulc,
     mo,
+    pathlib,
     set_session,
 ):
     mo.stop(not import_button.value)
@@ -191,6 +199,8 @@ def _(
     else:
         _catalogue = hulc_catalogue.path(0) if hulc_catalogue.value else found_catalogue
         _weather = hulc_weather.path(0) if hulc_weather.value else None
+        if _weather is not None and hulc_zone.value:
+            _weather = pathlib.Path(_weather).parent  # the folder: the file of the zone
         _session, _message = import_hulc(hulc_browser.path(0), _catalogue, _weather)
         if _session is None:
             mo.output.replace(mo.callout(_message, kind="danger"))
@@ -201,10 +211,27 @@ def _(
 
 
 @app.cell(hide_code=True)
-def _(editor_ui, editor_widget, mo, pathlib, session):
+def _(mo):
+    # the name of the project as it is being edited, for the file name of Save
+    get_project_name, set_project_name = mo.state("")
+    return get_project_name, set_project_name
+
+
+@app.cell(hide_code=True)
+def _(
+    editor_ui,
+    editor_widget,
+    get_project_name,
+    mo,
+    pathlib,
+    session,
+    set_project_name,
+):
     # the name of the project as it is being edited (this cell runs on every edit)
     editor_ui
     _name = editor_widget.value.get("name", "")
+    if _name != get_project_name():
+        set_project_name(_name)
     _where = f"`{session['path']}`" if session["path"] else "not saved yet"
     mo.md(f"## {_name}\n<small>{_where}</small>\n\n<small>Relative file names "
           f"(weather, data) are read from `{pathlib.Path.cwd()}`.</small>")
@@ -224,47 +251,53 @@ def _(get_session, mo, problem_list):
 
 
 @app.cell(hide_code=True)
-def _(editor_widget, mo, pathlib, session):
+def _(mo, pathlib, session):
     _known = session["path"] or session.get("suggested")
-    _folder = pathlib.Path(_known).parent if _known else pathlib.Path.cwd()
+    save_default_folder = pathlib.Path(_known).parent if _known else pathlib.Path.cwd()
     save_folder = mo.ui.file_browser(
-        initial_path=_folder,
+        initial_path=save_default_folder,
         selection_mode="directory",
         multiple=False,
-        label=f"Folder (if none is chosen: {_folder})",
-    )
-    save_name = mo.ui.text(
-        value=pathlib.Path(session["path"]).name if session["path"] else "",
-        placeholder="the name of the project .json",
-        label="File name",
-        full_width=True,
+        label=f"Folder (if none is chosen: {save_default_folder})",
     )
     save_button = mo.ui.run_button(label="Save")
     simulate_button = mo.ui.run_button(label="Simulate", kind="success")
+    return save_button, save_default_folder, save_folder, simulate_button
 
+
+@app.cell(hide_code=True)
+def _(get_project_name, mo, pathlib, session):
+    # the file opened, or the name of the project with .json (it follows the name)
+    _name = str(get_project_name() or "project").replace("/", "_").replace("\\", "_")
+    save_name = mo.ui.text(
+        value=pathlib.Path(session["path"]).name if session["path"] else f"{_name}.json",
+        label="File name",
+        full_width=True,
+    )
+    return (save_name,)
+
+
+@app.cell(hide_code=True)
+def _(mo, pathlib, save_default_folder, save_folder, save_name):
     def save_target():
-        """The file Save writes: the folder chosen (or that of the project) and the name
-        given (or that of the project, as it is being edited, with .json)."""
-        folder = pathlib.Path(save_folder.path(0)) if save_folder.value else _folder
-        name = save_name.value.strip()
-        if not name:
-            name = str(editor_widget.value.get("name") or "project").replace("/", "_").replace("\\", "_")
+        """The file Save writes: the folder chosen (or that of the project) and the
+        file name given."""
+        folder = pathlib.Path(save_folder.path(0)) if save_folder.value else save_default_folder
+        name = save_name.value.strip() or "project.json"
         if not name.lower().endswith(".json"):
             name += ".json"
         return folder / name
 
-    mo.vstack([
-        mo.hstack([simulate_button, save_button], justify="start"),
-        mo.accordion({"Save as (folder and file name)": mo.vstack([save_folder, save_name])}),
-    ])
-    return save_button, save_folder, save_name, save_target, simulate_button
+    return (save_target,)
 
 
 @app.cell(hide_code=True)
-def _(editor_ui, mo, save_folder, save_name, save_target):
-    # where Save writes, updated with the name of the project and the choices
-    editor_ui, save_folder, save_name
-    mo.md(f"<small>Save writes `{save_target()}`.</small>")
+def _(mo, save_button, save_folder, save_name, save_target, simulate_button):
+    mo.vstack([
+        mo.hstack([simulate_button, save_button], justify="start"),
+        mo.md(f"<small>Save writes `{save_target()}`.</small>"),
+        mo.accordion({"Save as (folder and file name)": mo.vstack([save_folder, save_name])}),
+    ])
     return
 
 
