@@ -1623,7 +1623,7 @@
     "state": {
      "anchor": "hvac_dx_system-var-state",
      "page": "component_list_HVAC_air_systems/",
-     "text": "Operation of the system: off (0), heating (1), heating at maximum capacity (2), colling (-1), cooling at maximum capacity (-2), venting (3).",
+     "text": "Operation of the system: off (0), heating (1), heating at maximum capacity (2), cooling (-1), cooling at maximum capacity (-2), venting (3).",
      "unit": "flag"
     },
     "w_SA": {

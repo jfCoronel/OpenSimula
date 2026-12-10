@@ -177,7 +177,7 @@ system.set_parameters(param)
 
 After the simulation we will have the following variables of this component:
 
-- __state__ [flag]: Operation of the system: off (0), heating (1), heating at maximum capacity (2), colling (-1), cooling at maximum capacity (-2), venting (3).
+- __state__ [flag]: Operation of the system: off (0), heating (1), heating at maximum capacity (2), cooling (-1), cooling at maximum capacity (-2), venting (3).
 - __Q_sensible__ [W]: Sensible heat supplied by the system, positive for heating and cooling.
 - __Q_latent__ [W]: Latent heat supplied by the system, positive for dehumidification.
 - __Q_total__ [W]: Total heat supplied by the system, sensible + latent. 
