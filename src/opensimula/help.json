@@ -1384,6 +1384,24 @@
      "text": "Inlet air flow used for all the simulation.",
      "unit": "m³/s"
     },
+    "air_flow_fractions": {
+     "anchor": "hvac_dx_system-air_flow_fractions",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Fraction of the air flow supplied to each zone of spaces (and of the return air taken from it). They must sum 1.",
+     "unit": "frac"
+    },
+    "control": {
+     "anchor": "hvac_dx_system-control",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "\"SPACE\": the unit holds the setpoints in the zone of the thermostat (control_space); \"RETURN_AIR\": it holds the return air (mixture of the zones) at the setpoints.",
+     "unit": ""
+    },
+    "control_space": {
+     "anchor": "hvac_dx_system-control_space",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Zone of the thermostat, one of spaces, with control \"SPACE\" (\"not_defined\": the first one). The primary air of an HVAC_MZW_system sent to the terminal (supply_to \"TERMINAL\") is taken from this zone.",
+     "unit": ""
+    },
     "cooling_setpoint": {
      "anchor": "hvac_dx_system-cooling_setpoint",
      "page": "component_list_HVAC_air_systems/",
@@ -1414,6 +1432,12 @@
      "text": "Reference to the \"DX_unit\" component used by this system.",
      "unit": ""
     },
+    "heat_recovery": {
+     "anchor": "hvac_dx_system-heat_recovery",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Optional heat recovery between the outdoor air and the air exhausted (the return air, as much as the outdoor air). With its control \"SUPPLY_SETPOINTS\" it recovers only when that lowers the load of the unit, and only the part that brings the zone (or the return air) to the setpoint (partial bypass); none when it would raise the load, e.g. it does not heat the outdoor air while the unit cools. With \"NONE\", always all of it. Not used with primary air at the inlet of the unit.",
+     "unit": ""
+    },
     "heating_setpoint": {
      "anchor": "hvac_dx_system-heating_setpoint",
      "page": "component_list_HVAC_air_systems/",
@@ -1435,7 +1459,7 @@
     "spaces": {
      "anchor": "hvac_dx_system-spaces",
      "page": "component_list_HVAC_air_systems/",
-     "text": "Reference to the \"Space\" or \"Load_space\" component to be air-conditioned by this system.",
+     "text": "The \"Space\" or \"Load_space\" components air-conditioned by this system: one (the usual case, it can be given as a single name) or several (ducted unit for several zones).",
      "unit": ""
     },
     "system_on_off": {
@@ -1464,11 +1488,29 @@
      "text": "Actual supply air flow divided by nominal supply air flow.",
      "unit": "frac"
     },
+    "F_heat_recovery": {
+     "anchor": "hvac_dx_system-var-f_heat_recovery",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Part of the heat recovery used (0: bypass).",
+     "unit": "frac"
+    },
     "F_load": {
      "anchor": "hvac_dx_system-var-f_load",
      "page": "component_list_HVAC_air_systems/",
      "text": "Partial load state of the system, calculated as the thermal power",
      "unit": "frac"
+    },
+    "Q_heat_recovery": {
+     "anchor": "hvac_dx_system-var-q_heat_recovery",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible and latent heat the heat recovery gives the outdoor air (negative: it cools or dries it).",
+     "unit": "W"
+    },
+    "Q_heat_recovery_latent": {
+     "anchor": "hvac_dx_system-var-q_heat_recovery_latent",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Sensible and latent heat the heat recovery gives the outdoor air (negative: it cools or dries it).",
+     "unit": "W"
     },
     "Q_latent": {
      "anchor": "hvac_dx_system-var-q_latent",
@@ -1487,6 +1529,12 @@
      "page": "component_list_HVAC_air_systems/",
      "text": "Total heat supplied by the system, sensible + latent.",
      "unit": "W"
+    },
+    "T_HR": {
+     "anchor": "hvac_dx_system-var-t_hr",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Outdoor air after the heat recovery (with a heat recovery).",
+     "unit": "ºC"
     },
     "T_MA": {
      "anchor": "hvac_dx_system-var-t_ma",
@@ -1512,6 +1560,12 @@
      "text": "Outdoor air wet bulb temperature.",
      "unit": "ºC"
     },
+    "T_RA": {
+     "anchor": "hvac_dx_system-var-t_ra",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Return air dry bulb temperature, mixture of the zones (that of the zone with one zone).",
+     "unit": "ºC"
+    },
     "T_SA": {
      "anchor": "hvac_dx_system-var-t_sa",
      "page": "component_list_HVAC_air_systems/",
@@ -1529,6 +1583,12 @@
      "page": "component_list_HVAC_air_systems/",
      "text": "EER or COP degradation factor obtained from the _EER_expression_ or _COP_expression_ of the equipment.",
      "unit": "frac"
+    },
+    "heat_recovery_power": {
+     "anchor": "hvac_dx_system-var-heat_recovery_power",
+     "page": "component_list_HVAC_air_systems/",
+     "text": "Electric power of the heat recovery while it works (counted as air transport).",
+     "unit": "W"
     },
     "heating_setpoint": {
      "anchor": "hvac_dx_system-var-heating_setpoint",

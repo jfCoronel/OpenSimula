@@ -118,12 +118,18 @@ equipment.set_parameters(param)
 
 Component for the simulation of an air-conditioning system for a space and using equipment in direct expansion "DX_unit".
 
+A ducted unit can serve several zones: all of them get the same supply air, `air_flow_fractions` of the air flow each, and the return air of the unit is the mixture of that of the zones in the same proportions. With `control` "SPACE" the unit runs on the thermostat of one zone (`control_space`, by default the first one): it gives that zone the load that holds it at its setpoints, and the other zones get their share of the same air without their own control (an uncontrolled system of each zone; their temperature floats). With "RETURN_AIR" it holds the return air, the mixture of the zones, at the setpoints, and all the zones get the air as an uncontrolled system. With one zone both are the same, the usual system of one zone.
+
 ![HVAC_DX_system](img/HVAC_DX_system.png)
 
 
 #### Parameters
-- **spaces** [_component_, default = "not_defined", component type = Space or Load_space]: Reference to the "Space" or "Load_space" component to be air-conditioned by this system.
+- **spaces** [_component_list_, default = ["not_defined"], component type = Space or Load_space]: The "Space" or "Load_space" components air-conditioned by this system: one (the usual case, it can be given as a single name) or several (ducted unit for several zones).
+- **air_flow_fractions** [_float_list_, unit = "frac", default = [1], min = 0, max = 1]: Fraction of the air flow supplied to each zone of `spaces` (and of the return air taken from it). They must sum 1.
+- **control** [_option_, default = "SPACE", options = ["SPACE", "RETURN_AIR"]]: "SPACE": the unit holds the setpoints in the zone of the thermostat (`control_space`); "RETURN_AIR": it holds the return air (mixture of the zones) at the setpoints.
+- **control_space** [_component_, default = "not_defined", component type = Space or Load_space]: Zone of the thermostat, one of `spaces`, with `control` "SPACE" ("not_defined": the first one). The primary air of an `HVAC_MZW_system` sent to the terminal (`supply_to` "TERMINAL") is taken from this zone.
 - **equipment** [_component_, default = "not_defined", component type = DX_unit]: Reference to the "DX_unit" component used by this system.
+- **heat_recovery** [_component_, default = "not_defined", component type = Heat_recovery]: Optional heat recovery between the outdoor air and the air exhausted (the return air, as much as the outdoor air). With its `control` "SUPPLY_SETPOINTS" it recovers only when that lowers the load of the unit, and only the part that brings the zone (or the return air) to the setpoint (partial bypass); none when it would raise the load, e.g. it does not heat the outdoor air while the unit cools. With "NONE", always all of it. Not used with primary air at the inlet of the unit.
 - **air_flow** [_float_, unit = "m³/s", default = 1, min = 0]: Inlet air flow used for all the simulation.
 - **outdoor_air_fraction** [_math_exp_, unit = "frac", default = 0]: Outdoor air flow fraction used for the simulation. The outside air is mixed with the return air from the room before it enters the indoor coil. If an `HVAC_MZW_system` sends its air to the inlet of this unit (`supply_to` "TERMINAL"), that primary air is the outdoor air of the unit: this parameter must be 0 (and no economizer).
 - **input_variables** [_variable_list_, default = []]: List of variables from other components used in this component. They may be used in parameters of the type math_exp.
@@ -185,6 +191,11 @@ After the simulation we will have the following variables of this component:
 - __outdoor_air_fraction__ [frac]: fraction of outside air in supply air.       
 - __T_OA__ [ºC]: Outdoor air dry bulb temperature.
 - __T_OAwb__ [ºC]: Outdoor air wet bulb temperature.
+- __T_RA__ [ºC]: Return air dry bulb temperature, mixture of the zones (that of the zone with one zone).
+- __T_HR__ [ºC]: Outdoor air after the heat recovery (with a heat recovery).
+- __Q_heat_recovery__ [W], __Q_heat_recovery_latent__ [W]: Sensible and latent heat the heat recovery gives the outdoor air (negative: it cools or dries it).
+- __F_heat_recovery__ [frac]: Part of the heat recovery used (0: bypass).
+- __heat_recovery_power__ [W]: Electric power of the heat recovery while it works (counted as air transport).
 - __T_MA__ [ºC]: Mixed air dry bulb temperature, at the coil inlet of the indoor unit.
 - __T_MAwb__ [ºC]: Mixed air wet bulb temperature, at the coil inlet of the indoor unit.
 - __F_air__ [frac]: Actual supply air flow divided by nominal supply air flow.
@@ -387,7 +398,7 @@ equipment.set_parameters(param)
 
 ### Heat_recovery
 
-Air-to-air heat recovery (plate or rotary exchanger, enthalpy exchanger), used by an `HVAC_MZW_system`. It exchanges heat, and with a latent effectiveness also moisture, between the outdoor air that the system takes and the air it exhausts from the zones (the return air not recirculated, at the return temperature, after the return fan). With the smaller of the two mass flows, m_min, the outdoor air leaves it at
+Air-to-air heat recovery (plate or rotary exchanger, enthalpy exchanger), used by an `HVAC_MZW_system` or an `HVAC_DX_system`. It exchanges heat, and with a latent effectiveness also moisture, between the outdoor air that the system takes and the air it exhausts from the zones (the return air not recirculated, at the return temperature, after the return fan). With the smaller of the two mass flows, m_min, the outdoor air leaves it at
 
 T = T_OA + f·ε_s·(m_min / m_OA)·(T_RA − T_OA),  w = w_OA + f·ε_l·(m_min / m_OA)·(w_RA − w_OA),
 
