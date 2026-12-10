@@ -41,15 +41,10 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 
 - **v0.13.0**, branch `release/0.13.0`: version in pyproject/uv.lock, CITATION, release
   notes, index. Then: PyPI (the user), GitHub release `v0.13.0`, Zenodo DOI in CITATION.
-- **Next (0.13.1)**: B3 importer. Converter `conductos()` drafted (fractions from the
-  `vImpulsionNom` of the UT_ImpulsionAire × multiplicador, control_space = zonaControl or
-  RETURN_AIR with a warning, vVentilacion → outdoor_air_fraction, enfriamientoGratuito →
-  economizer, recuperacionCalor/eficienciaRecuperador → Heat_recovery SUPPLY_SETPOINTS,
-  shared `dx_unit()` helper warning on capTotRef_FCP), kept in branch
-  `wip/hulc-ducted` (local). To do: update the assert of
-  `test_single_zone_unit_and_zones_with_systems_not_converted` (SIS_Conductos converted
-  now), test with synthetic XML, docs (importers.md, release notes, CLAUDE.md), examples
-  III, IV, V of the Guía (IV converts and converges), tests + ASHRAE, PR.
+- **Next (0.13.1)**: B3 importer, PR #111 (stacked on #110, the fix of the heating
+  `state` of HVAC_DX_system found with its test). Questions for the user: multiplier of a
+  SIS_Conductos (example V) and capTotRef_FCP, both not applied (warnings). Then release
+  0.13.1 (version, CITATION, notes, index, GitHub release; PyPI and Zenodo by the user).
 
 ## Where things stand (2026-12-10): 0.13, HULC importer phase A
 
