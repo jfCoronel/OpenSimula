@@ -56,6 +56,10 @@ def test_app_starts_empty(monkeypatch, tmp_path):
     defs = _run_app(monkeypatch, ["app.py"], tmp_path)
     assert defs["session"]["path"] is None
     assert defs["editor_widget"].value["components"] == []
+    # Save writes the name of the project (as edited) in the folder of the app
+    assert defs["save_target"]() == tmp_path / "New project.json"
+    defs["editor_widget"].value = {**defs["editor_widget"].value, "name": "My building"}
+    assert defs["save_target"]() == tmp_path / "My building.json"
 
 
 def test_app_reports_a_bad_file(monkeypatch, tmp_path):
@@ -114,5 +118,7 @@ def test_app_imports_a_hulc_project(monkeypatch, tmp_path):
     session, message = import_hulc(building, catalogues[0], str(local / "CTEdatosMET_20140418"))
     assert "climate zone D3" in message
     assert session["path"] is None and session["suggested"] == building.with_suffix(".json")
+    # the name of the HULC project, or that of the file when it is the default one of HULC
+    assert session["project"].parameter("name").value == "edificio_pmt_atecyr_sis3"
     assert not [p for p in session["problems"] if p.startswith("ERROR")]
     assert len(session["project"].component_list(comp_type="Space")) == 8

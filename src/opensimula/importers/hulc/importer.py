@@ -162,7 +162,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
     Args:
         path (str): Path of the .ctehexml file.
         project_name (str, optional): Name of the OpenSimula project. If None,
-            it is taken from the file (``<nomPro>`` tag).
+            that of the HULC project (``<nomPro>``), or the name of the file
+            when it is empty or the default text of HULC.
         catalogue (str, optional): HULC catalogue (BDCatalogo.bdc), the file or
             the folder that contains it. The materials, glazings and frames
             that the .ctehexml refers to only by name are completed with the
@@ -420,7 +421,11 @@ def read_ctehexml(path, project_name=None, catalogue=None,
 
     # --- Project dictionary ---
     if project_name is None:
-        project_name = general_data.get("nomPro", "Proyecto importado de HULC")
+        # the name of the HULC project, or that of the file when it is empty or the
+        # default text of HULC
+        project_name = str(general_data.get("nomPro", "")).strip()
+        if not project_name or project_name == "Nombre del Proyecto":
+            project_name = os.path.splitext(os.path.basename(path))[0]
 
     # --- Geometry (optional) ---
     # Building, Space, Building_surface, Opening, ... from the geometry module.

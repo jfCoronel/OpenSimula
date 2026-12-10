@@ -30,10 +30,12 @@ folder, or with the `HULC_CATALOGUE` environment variable. The CTE weather files
 (`zonaD3.met`...) can be downloaded from the
 [Código Técnico de la Edificación](https://www.codigotecnico.org/) site.
 
-In the app (`opensimula gui`), **Import a HULC project (.ctehexml)** does the same: choose the
-file, give the catalogue (filled in when it is found) and the weather file or the folder of
-the CTE weather files, and **Import** opens the project in the editor, ready to simulate;
-**Save** proposes the name of the HULC file with `.json`.
+In the app (`opensimula gui`), **Import a HULC project (.ctehexml)** does the same: choose in
+file browsers the HULC file, the catalogue (if none is chosen, the one found is used) and the
+folder of the CTE weather files, and **Import** opens the project in the editor, ready to
+simulate; **Save** writes it, by default with the name of the project, in the folder chosen.
+The name of the project is that of the HULC project, or that of the file when HULC kept its
+default text ("Nombre del Proyecto").
 
 From the command line:
 
