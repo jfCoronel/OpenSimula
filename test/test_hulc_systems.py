@@ -1,6 +1,6 @@
 """Systems of HULC projects (opensimula.importers.hulc.systems): curves of CALENER,
-multisplit (SIS_Autonomo2 of the test building), single zone air-to-air units and the
-spaces without systems."""
+multisplit (SIS_Autonomo2 of the test building), single zone air-to-air units, ducted
+units (SIS_Conductos, SIS_Conductos2), water systems and the spaces without systems."""
 
 import glob
 import pathlib
@@ -68,10 +68,11 @@ def test_single_zone_unit_and_zones_with_systems_not_converted():
     # the control of the zone, from its ideal system
     assert system["heating_setpoint"] == "20*f" and system["system_on_off"] == "f"
     assert system["input_variables"] == ["f = sch.values"]
-    # Z2 has a ducted unit (SIS_Conductos, not converted yet) and a split: the split waits
+    # Z2 has a ducted unit that cannot be converted (no equipment) and a split: the
+    # split waits
     assert result["served"] == {"Z1": "SIS5"} and result["pending"] == ["Z2"]
     reasons = {name: reason for name, _, reason in result["skipped"]}
-    assert "not converted yet" in reasons["SIS"] and "Z2" in reasons["SIS1"]
+    assert "no air-to-air equipment" in reasons["SIS"] and "Z2" in reasons["SIS1"]
 
 
 @needs_catalogue
@@ -241,3 +242,97 @@ def test_radiators_and_dhw_in_the_test_building(tmp_path):
         radiators + total(dhw, "Q_supplied") - total(dhw, "Q_solar"), rel=0.02)
     for d in named("DHW_demand"):
         assert total(d, "Q_unmet") == pytest.approx(0, abs=1)
+
+
+DUCTED = """<Sistemas>
+<SIS_Conductos2 nombre="SIS3"><zonaControl>"Z2"</zonaControl><vVentilacion>180</vVentilacion>
+<enfriamientoGratuito>"Control por temperatura"</enfriamientoGratuito><recuperacionCalor>"Sí tiene"</recuperacionCalor>
+<eficienciaRecuperador>0.75</eficienciaRecuperador><equipos>
+<EQ_ED_AireAire_BDC nombre="SIS3_EQ1"><capTotRefNom>9</capTotRefNom><capSenRefNom>7</capSenRefNom>
+<conRefNom>3</conRefNom><capCalNom>10</capCalNom><conCalNom>3</conCalNom><vImpulsionNom>1800</vImpulsionNom>
+</EQ_ED_AireAire_BDC></equipos><unidades_terminales>
+<UT_ImpulsionAire nombre="SIS3_UT1"><zona>"Z1"</zona><vImpulsionNom>600</vImpulsionNom><multiplicador>2</multiplicador></UT_ImpulsionAire>
+<UT_ImpulsionAire nombre="SIS3_UT2"><zona>"Z2"</zona><vImpulsionNom>600</vImpulsionNom></UT_ImpulsionAire>
+</unidades_terminales></SIS_Conductos2>
+<SIS_Conductos nombre="SIS4"><zonaControl>"Z9"</zonaControl><equipos>
+<EQ_ED_AireAire_SF nombre="SIS4_EQ1"><capTotRefNom>5</capTotRefNom><capSenRefNom>4</capSenRefNom>
+<conRefNom>1.6</conRefNom><vImpulsionNom>1000</vImpulsionNom></EQ_ED_AireAire_SF></equipos><unidades_terminales>
+<UT_ImpulsionAire nombre="SIS4_UT1"><zona>"Z3"</zona><vImpulsionNom>300</vImpulsionNom></UT_ImpulsionAire>
+<UT_ImpulsionAire nombre="SIS4_UT2"><zona>"Z4"</zona><vImpulsionNom>700</vImpulsionNom></UT_ImpulsionAire>
+</unidades_terminales></SIS_Conductos>
+<SIS_Conductos nombre="SIS5"><equipos><EQ_ED_AireAire_SF nombre="SIS5_EQ1"><capTotRefNom>5</capTotRefNom>
+</EQ_ED_AireAire_SF></equipos><unidades_terminales><UT_AguaCaliente nombre="SIS5_UT1"><zona>"Z5"</zona>
+</UT_AguaCaliente></unidades_terminales></SIS_Conductos>
+</Sistemas>"""
+
+
+def test_ducted_units():
+    zones = {z: control(z) for z in ("Z1", "Z2", "Z3", "Z4", "Z5")}
+    result = convert_systems(DUCTED, zones)
+    c = {x["name"]: x for x in result["components"]}
+    # SIS_Conductos2: air in proportion to the outlets (with their multipliers), the
+    # thermostat of zonaControl, outdoor air, free cooling and heat recovery
+    dx = c["SIS3"]
+    assert dx["type"] == "HVAC_DX_system" and dx["equipment"] == "SIS3_EQ1"
+    assert dx["spaces"] == ["Z1", "Z2"] and dx["air_flow_fractions"] == pytest.approx([2 / 3, 1 / 3])
+    assert dx["control"] == "SPACE" and dx["control_space"] == "Z2"
+    assert dx["air_flow"] == pytest.approx(0.5) and dx["outdoor_air_fraction"] == "0.1"
+    assert dx["economizer"] == "TEMPERATURE" and dx["heating_setpoint"] == "20*f"
+    recovery = c[dx["heat_recovery"]]
+    assert recovery["type"] == "Heat_recovery" and recovery["sensible_effectiveness"] == 0.75
+    assert recovery["control"] == "SUPPLY_SETPOINTS"
+    assert c["SIS3_EQ1"]["nominal_heating_capacity"] == pytest.approx(10000)
+    # SIS_Conductos, cooling only: control zone without outlet -> the return air
+    dx = c["SIS4"]
+    assert dx["control"] == "RETURN_AIR" and "control_space" not in dx and "heat_recovery" not in dx
+    assert dx["air_flow_fractions"] == pytest.approx([0.3, 0.7])
+    assert any("Z9" in w for w in result["warnings"])
+    assert {z: result["served"][z] for z in ("Z1", "Z2", "Z3", "Z4")} == \
+        {"Z1": "SIS3", "Z2": "SIS3", "Z3": "SIS4", "Z4": "SIS4"}
+    # other terminal units: not converted
+    reasons = {name: reason for name, _, reason in result["skipped"]}
+    assert "UT_AguaCaliente" in reasons["SIS5"]
+
+
+@needs_catalogue
+@needs_weather
+def test_ducted_unit_in_the_test_building(tmp_path):
+    """A ducted unit with heat recovery for the four zones of the test building (instead
+    of the multisplit), the thermostat in one of them: it simulates and converges, holding
+    the control zone at its heating setpoint."""
+    text = BUILDING.read_text(encoding="utf-8")
+    start, end = text.index("<SIS_Autonomo2"), text.index("</SIS_Autonomo2>") + len("</SIS_Autonomo2>")
+    outlets = "".join(f'<UT_ImpulsionAire nombre="SIS3_UT{i}"><zona>"P02_E0{i}"</zona>'
+                      f"<vImpulsionNom>{flow}</vImpulsionNom></UT_ImpulsionAire>"
+                      for i, flow in zip(range(1, 5), (600, 600, 900, 900)))
+    ducted = DUCTED[len("<Sistemas>"):DUCTED.index("<SIS_Conductos ")]
+    ducted = ducted.replace('"Z2"', '"P02_E01"').replace("<vImpulsionNom>1800</vImpulsionNom>",
+                                                         "<vImpulsionNom>3000</vImpulsionNom>").replace(
+                                                         "<capCalNom>10</capCalNom>", "<capCalNom>30</capCalNom>")
+    ducted = ducted[:ducted.index("<unidades_terminales>")] + "<unidades_terminales>" + outlets + \
+        "</unidades_terminales></SIS_Conductos2>"
+    path = tmp_path / "ducted.ctehexml"
+    path.write_text(text[:start] + ducted + text[end:], encoding="utf-8")
+    project, report = read_ctehexml(str(path), catalogue=CATALOGUES[0], weather_file=str(WEATHER),
+                                    systems="HULC")
+    systems = report["systems"]
+    assert set(systems["served"]) == {"P02_E01", "P02_E02", "P02_E03", "P02_E04"}
+    dx = [c for c in project["components"] if c["type"] == "HVAC_DX_system"][0]
+    assert dx["control_space"] == "P02_E01" and dx["air_flow_fractions"] == pytest.approx([0.2, 0.2, 0.3, 0.3])
+    sim = osm.Simulation()
+    sim.console_print = False
+    pro = sim.new_project("p")
+    pro.read_dict(project)
+    pro.parameter("initial_time").value = "15/01/2001 00:00:00"
+    pro.parameter("n_time_steps").value = 48
+    pro.simulate(progress=lambda i, n: None)
+    assert pro._sim_df["converged"].all()
+    system = pro.component(dx["name"])
+    heating = np.isin(np.asarray(system.variable("state").values), [1, 2])
+    assert heating.sum() > 0
+    assert np.asarray(system.variable("Q_heat_recovery").values).sum() > 0
+    T = np.asarray(pro.component("P02_E01").variable("temperature").values)
+    # the thermostat zone at the setpoint when the unit heats below its capacity
+    partial = heating & (np.asarray(system.variable("state").values) == 1)
+    heat_sp = np.asarray(system.variable("heating_setpoint").values)
+    assert partial.sum() > 0 and np.allclose(T[partial], heat_sp[partial], atol=0.1)

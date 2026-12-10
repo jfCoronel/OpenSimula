@@ -4,8 +4,13 @@ This is the list of changes to opensimula between each release. For full details
 
 ### Next version (not released yet)
 
+#### New
+
+- **Ducted units of HULC projects** (`SIS_Conductos`, `SIS_Conductos2`) as an `HVAC_DX_system` for several zones: the air of each zone in proportion to its outlets, the thermostat in the control zone (or the return air without one), outdoor air, free cooling and heat recovery. See [Importing projects](importers.md).
+
 #### Fixed
 
+- HULC importer: a system that cannot be converted is reported with its reason (it was reported as blocked by itself).
 - `HVAC_DX_system`: the `state` of heating was swapped (1 at maximum capacity, 2 below it); now 1 is heating and 2 heating at maximum capacity, as documented and as in cooling. Only the flag changes, not the energy.
 
 ### 0.13.0 (December 10, 2026)

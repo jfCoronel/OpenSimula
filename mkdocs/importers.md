@@ -80,6 +80,7 @@ catalogue, as expressions with their variables clipped to the limits of the curv
 |---|---|
 | `SIS_Autonomo`, `SIS_Autonomo2` (multisplit: outdoor unit and indoor units) | `HVAC_MDX_system`, `MDX_outdoor_unit`, one `MDX_indoor_unit` per zone; `HEAT_RECOVERY` mode if the system recovers heat |
 | `SIS_ClimatizacionUnizona` (air-to-air unit of one zone) | `HVAC_DX_system` and `DX_unit` |
+| `SIS_Conductos`, `SIS_Conductos2` (ducted air-to-air unit, a supply outlet `UT_ImpulsionAire` per zone) | `HVAC_DX_system` for several zones and `DX_unit`; `Heat_recovery` if the system has one |
 | `SIS_Acs` (domestic hot water) and `SIS_Mixto` (heating and domestic hot water) | `HVAC_water_system` with an `HVAC_water_generator` for each `Boiler` (`EQ_Caldera`) or `Chiller_heat_pump` (`EQ_ED_AireAgua_BDC`) and the `Water_tank` (`EQ_Acumulador_AC`); `DHW_demand` for each `DemandaACS`; for the terminal units `UT_AguaCaliente`, an `HVAC_water_circuit` and one `HVAC_radiator_system` with its `Radiator` per zone |
 
 Details of the water systems:
@@ -104,8 +105,24 @@ Details of the water systems:
   it does not reach the plant and is renewable energy.
 - The multiplier of a system multiplies its generators, tank and DHW demands.
 
-Not converted yet: ducted units (`SIS_Conductos`, `SIS_Conductos2`). A system is converted
-only if all the systems that serve its zones can be converted; otherwise those zones keep
+Details of the ducted units:
+
+- The same supply air goes to all the zones of the unit, a part of the air flow to each one
+  in proportion to the air flow of its outlets (`vImpulsionNom` times their `multiplicador`).
+- The thermostat is in the control zone (`zonaControl`, control "SPACE"): it gets the
+  conditions of its ideal system and the other zones receive the air without their own
+  control. Without a control zone among the zones of the outlets, the mixed return air is
+  controlled (control "RETURN_AIR"), with a warning.
+- Outdoor air (`vVentilacion`) as a fraction of the supply air; free cooling
+  (`enfriamientoGratuito`) as the economizer by temperature or enthalpy; the heat recovery
+  (`recuperacionCalor`, `eficienciaRecuperador`) as a `Heat_recovery` of that sensible
+  effectiveness with partial bypass towards the setpoint.
+- The equipment is a `DX_unit` as that of the single zone units; the curve of the cooling
+  capacity with the part load (`capTotRef_FCP`) is not applied (warning if it is not 1).
+- The multiplier of the system is not applied (warning).
+- A unit with terminal units of other types is not converted.
+
+A system is converted only if all the systems that serve its zones can be converted; otherwise those zones keep
 their ideal loads system and `report["systems"]` lists them (`pending`) and the systems
 left out with the reason (`skipped`).
 

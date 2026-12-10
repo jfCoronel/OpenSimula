@@ -11,6 +11,9 @@ components of OpenSimula. Converted for now:
   MDX_indoor_unit.
 - ``SIS_ClimatizacionUnizona`` (an ``EQ_ED_AireAire_BDC`` in one zone) -> HVAC_DX_system
   with DX_unit.
+- ``SIS_Conductos`` / ``SIS_Conductos2`` (a ducted ``EQ_ED_AireAire_SF`` or
+  ``EQ_ED_AireAire_BDC`` and one ``UT_ImpulsionAire`` per zone) -> HVAC_DX_system for
+  several zones (thermostat of zonaControl), with economizer and Heat_recovery.
 - ``SIS_Acs`` and ``SIS_Mixto`` (boilers ``EQ_Caldera`` and air-to-water heat pumps
   ``EQ_ED_AireAgua_BDC``, a tank ``EQ_Acumulador_AC``, hot water terminal units
   ``UT_AguaCaliente`` and DHW demands ``DemandaACS``) -> HVAC_water_system with its
@@ -300,7 +303,29 @@ class _Converter:
         name = self.unique(name)
         unit_name = self.child(name, equipment)
         air_flow = _float(equipment, "vImpulsionNom") / 3600
+        self.components.append(self.dx_unit(equipment, unit_name, air_flow))
+        variables, heating, cooling, on_off = self.control(zone)
+        outdoor_air = _float(system, "vVentilacion") / 3600
         self.components.append({
+            "type": "HVAC_DX_system",
+            "name": name,
+            "description": f"HULC {system.tag} {name} ({_text(system, 'nombre_usuario', '')})",
+            "equipment": unit_name,
+            "spaces": zone,
+            "air_flow": air_flow,
+            "outdoor_air_fraction": f"{min(outdoor_air / air_flow, 1.0) if air_flow > 0 else 0:g}",
+            "input_variables": variables,
+            "heating_setpoint": heating,
+            "cooling_setpoint": cooling,
+            "system_on_off": on_off,
+        })
+        self.serve(zone, name, *_services(equipment, "capTotRefNom", "capCalNom"))
+
+    def dx_unit(self, equipment, unit_name, air_flow):
+        """DX_unit of an air-to-air equipment (EQ_ED_AireAire_BDC, EQ_ED_AireAire_SF)."""
+        if not self.is_one(equipment, "capTotRef_FCP"):
+            self.warnings.append(f"{unit_name}: curve capTotRef_FCP not applied")
+        return {
             "type": "DX_unit",
             "name": unit_name,
             "description": f"HULC {equipment.get('nombre')} ({_text(equipment, 'nombre_usuario', '')})",
@@ -321,23 +346,85 @@ class _Converter:
             "indoor_fan_operation": "CYCLING",
             "expression_max_values": [WIDE_MAX] * 4 + [10, 1],
             "expression_min_values": [WIDE_MIN] * 4 + [0, 0],
-        })
-        variables, heating, cooling, on_off = self.control(zone)
+        }
+
+    # ______________ SIS_Conductos, SIS_Conductos2: ducted unit, several zones ______________
+
+    def conductos(self, system):
+        """A ducted air-to-air unit for several zones (one supply outlet UT_ImpulsionAire
+        per zone, its air flow): the thermostat of zonaControl controls it, the other
+        zones get the same air in proportion to their air flow; without a control zone,
+        the return air. SIS_Conductos2 adds outdoor air, heat recovery and free cooling."""
+        name = system.get("nombre")
+        equipment = system.find("equipos/EQ_ED_AireAire_BDC")
+        if equipment is None:
+            equipment = system.find("equipos/EQ_ED_AireAire_SF")
+        units = system.findall("unidades_terminales/*")
+        other = sorted({u.tag for u in units if u.tag != "UT_ImpulsionAire"})
+        if equipment is None or not units or other:
+            reason = ("terminal units not converted: " + ", ".join(other)) if other else \
+                "no air-to-air equipment or no supply outlets"
+            self.skipped.append((name, system.tag, reason))
+            return
+        flows = {}
+        for unit in units:
+            zone = _text(unit, "zona", "")
+            flows[zone] = flows.get(zone, 0) + (_float(unit, "vImpulsionNom")
+                                                * _float(unit, "multiplicador", 1.0))
+        zones = list(flows)
+        total = sum(flows.values())
+        if not zones or total <= 0:
+            self.skipped.append((name, system.tag, "supply outlets without air flow"))
+            return
+        self.multiplier(system)
+        name = self.unique(name)
+        unit_name = self.child(name, equipment)
+        air_flow = (_float(equipment, "vImpulsionNom") or total) / 3600
+        self.components.append(self.dx_unit(equipment, unit_name, air_flow))
+        control_zone = _text(system, "zonaControl", "")
+        if control_zone and control_zone not in flows:
+            self.warnings.append(f"{name}: control zone {control_zone} has no supply outlet: "
+                                 "control by the return air")
+            control_zone = ""
+        variables, heating, cooling, on_off = self.control(control_zone or zones[0])
         outdoor_air = _float(system, "vVentilacion") / 3600
-        self.components.append({
+        dx = {
             "type": "HVAC_DX_system",
             "name": name,
             "description": f"HULC {system.tag} {name} ({_text(system, 'nombre_usuario', '')})",
             "equipment": unit_name,
-            "spaces": zone,
+            "spaces": zones,
+            "air_flow_fractions": [round(flows[z] / total, 6) for z in zones],
             "air_flow": air_flow,
             "outdoor_air_fraction": f"{min(outdoor_air / air_flow, 1.0) if air_flow > 0 else 0:g}",
             "input_variables": variables,
             "heating_setpoint": heating,
             "cooling_setpoint": cooling,
             "system_on_off": on_off,
-        })
-        self.serve(zone, name, *_services(equipment, "capTotRefNom", "capCalNom"))
+        }
+        dx["air_flow_fractions"][-1] = round(1 - sum(dx["air_flow_fractions"][:-1]), 6)
+        if control_zone:
+            dx.update({"control": "SPACE", "control_space": control_zone})
+        else:
+            dx["control"] = "RETURN_AIR"
+        free_cooling = _text(system, "enfriamientoGratuito", "").lower()
+        if "temperatura" in free_cooling:
+            dx["economizer"] = "TEMPERATURE"
+        elif "entalp" in free_cooling:
+            dx["economizer"] = "ENTHALPY"
+        if _text(system, "recuperacionCalor", "").upper().startswith("S"):
+            recovery = f"{name}_heat_recovery"
+            self.components.append({
+                "type": "Heat_recovery",
+                "name": recovery,
+                "sensible_effectiveness": _float(system, "eficienciaRecuperador", 0.7),
+                "control": "SUPPLY_SETPOINTS",
+            })
+            dx["heat_recovery"] = recovery
+        self.components.append(dx)
+        for zone in zones:
+            self.serve(zone, name, *_services(equipment, "capTotRefNom", "capCalNom"))
+
     # ______________ SIS_Acs, SIS_Mixto: water plant, radiators, DHW ______________
 
     def boiler(self, equipment, name):
@@ -540,6 +627,8 @@ CONVERTERS = {
     "SIS_Autonomo": _Converter.autonomo,
     "SIS_Autonomo2": _Converter.autonomo,
     "SIS_ClimatizacionUnizona": _Converter.unizona,
+    "SIS_Conductos": _Converter.conductos,
+    "SIS_Conductos2": _Converter.conductos,
     "SIS_Acs": _Converter.water,
     "SIS_Mixto": _Converter.water,
 }
@@ -569,6 +658,7 @@ def convert_systems(xml_text, zone_controls, mains_monthly=None):
     # cooling): otherwise it keeps its ideal system. A system its converter cannot
     # convert (e.g. an unknown fuel) blocks its zones too: then convert again.
     not_converted = {}
+    reasons = {}  # why a system could not be converted (kept for the next passes)
     for system in systems:
         if system.tag not in CONVERTERS:
             for zone in _zones(system):
@@ -583,6 +673,11 @@ def convert_systems(xml_text, zone_controls, mains_monthly=None):
                 converter.skipped.append((system.get("nombre"), system.tag, "not converted yet"))
                 continue
             blocked = sorted(z for z in _zones(system) if z in not_converted)
+            if system.get("nombre") in reasons:
+                converter.skipped.append((system.get("nombre"), system.tag,
+                                          reasons[system.get("nombre")]))
+                pending |= _zones(system)
+                continue
             if blocked:
                 converter.skipped.append((
                     system.get("nombre"), system.tag,
@@ -594,6 +689,7 @@ def convert_systems(xml_text, zone_controls, mains_monthly=None):
             convert(converter, system)
             if len(converter.skipped) > n_skipped:
                 failed.update({z: system.get("nombre") for z in _zones(system)})
+                reasons[system.get("nombre")] = converter.skipped[-1][2]
         if not failed:
             break
         not_converted.update(failed)
