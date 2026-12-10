@@ -1,0 +1,75 @@
+# Importing projects
+
+OpenSimula can read buildings made with other programs and turn them into a project (the
+dictionary of `Project.read_dict()`, or a JSON file) that can be simulated, edited in the
+app and completed with systems.
+
+## HULC (.ctehexml)
+
+[HULC](https://www.codigotecnico.org/Programas/HerramientaUnificadaLIDERCALENER.html) is
+the official Spanish tool to verify the CTE DB-HE and certify the energy performance of
+buildings. Its project files (`.ctehexml`) have an XML header with the general data
+(climate zone, province...) and the building in BDL, the language of LIDER / DOE-2. The
+importer converts:
+
+- the materials, constructions, glazings, frames and opening types (with the effective
+  frame conductance that HULC stores in each window);
+- the geometry: floors, spaces, walls, roofs, floors and windows, with the rotation of the
+  building to the north;
+- the schedules and the conditions of each space (occupancy, lighting, equipment,
+  infiltration and ventilation);
+- an ideal loads system (`HVAC_perfect_system`) with the setpoints of the file in each
+  conditioned space (the unconditioned ones float, as in HULC);
+- the weather file of the climate zone, from a folder with the CTE weather files.
+
+Many materials, glazings and frames are referred to in the `.ctehexml` only by their name:
+their properties are in the catalogue of HULC, the file `BDCatalogo.bdc`. It is not
+distributed with OpenSimula: on Windows the importer looks for it in the HULC installation;
+on macOS and Linux (or anywhere) give it with `catalogue` (`--catalogue`), the file or its
+folder, or with the `HULC_CATALOGUE` environment variable. The CTE weather files
+(`zonaD3.met`...) can be downloaded from the
+[Código Técnico de la Edificación](https://www.codigotecnico.org/) site.
+
+From the command line:
+
+```bash
+opensimula import-hulc building.ctehexml --catalogue BDCatalogo.bdc --weather CTEdatosMET/
+opensimula gui building.json
+```
+
+`--weather` takes a `.met` file or the folder of the CTE weather files (the one of the
+climate zone of the project is chosen); `-o` sets the project file to write (by default the
+name of the `.ctehexml` with `.json`) and `--no-hvac` leaves out the ideal loads systems.
+
+From Python:
+
+```python
+import opensimula as osm
+from opensimula.importers.hulc import read_ctehexml
+
+project, report = read_ctehexml("building.ctehexml", catalogue="BDCatalogo.bdc",
+                                weather_file="CTEdatosMET/")
+print(report["climate_zone"], report["geometry_components"])
+sim = osm.Simulation()
+pro = sim.new_project("building")
+pro.read_dict(project)
+pro.simulate()
+```
+
+`report` tells what was found: the climate zone and province, the number of components of
+each kind and the elements taken from the catalogue. The systems of the HULC project
+(boilers, heat pumps, multisplit units, domestic hot water...) are not imported yet: the
+conditioned spaces get ideal loads systems, so the result is the demand of the building.
+
+With the test building of the importer (an office building in climate zone D3, Madrid) the
+annual heating and cooling demand of OpenSimula is 15 % and 17 % above that of HULC; the
+causes of the difference are being studied.
+
+The importer is based on the one written by Emilio Argüeso Camacho for his final degree
+project (TFG) at the Universidad de Sevilla.
+
+::: opensimula.importers.hulc.importer.read_ctehexml
+
+::: opensimula.importers.hulc.importer.find_catalogue
+
+::: opensimula.importers.hulc.importer.cte_weather_file

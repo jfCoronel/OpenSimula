@@ -179,6 +179,13 @@ Load into simulation via:
 - `project.read_json("path/to/file.json")`
 - `project.read_excel("path/to/file.xlsx")`
 
+### Importers
+- `opensimula.importers.hulc` (`read_ctehexml`, command `opensimula import-hulc`): HULC `.ctehexml` → project dict
+  (`ctehexml.py` reader and flat BDL parser, `materials.py` materials/constructions/openings and the HULC
+  catalogue `BDCatalogo.bdc`, `geometry.py` BDL tree, geometry, schedules and conditions, `importer.py`).
+  The catalogue is not redistributed: `catalogue=`, `HULC_CATALOGUE` or the HULC installation on Windows.
+  Test building in `test/data/hulc/`; tests needing the catalogue / CTE weather are skipped without them.
+
 ### 3D Visualization and Shadow Calculation
 - `Environment_3D` (src/opensimula/visual_3D/Environment_3D.py) handles 3D geometry and shadow calculations
 - Shadow calculation modes controlled by Project parameter `shadow_calculation`

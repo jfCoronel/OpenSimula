@@ -1,0 +1,596 @@
+"""Conversion of a HULC input file (.ctehexml) into an OpenSimula project dictionary.
+
+The dictionary has the format of ``Project.read_dict()``.
+
+Based on the HULC importer written by Emilio Argüeso Camacho for his final degree
+project (TFG) at the Universidad de Sevilla.
+"""
+
+import copy
+import math
+import os
+import sys
+from collections import Counter
+
+from . import geometry as geo
+from .ctehexml import (
+    read_file,
+    extract_bdl_block,
+    extract_general_data,
+    parse_bdl_objects,
+)
+from .materials import (
+    OPAQUE_OPENING_CONSTRUCTION,
+    material_to_component,
+    construction_to_component,
+    glass_type_to_component,
+    frame_to_component,
+    frame_conduct_by_gap,
+    gap_to_component,
+    normalize_spaces,
+    find_in_catalogue,
+    read_catalogue,
+)
+
+
+def _num(x, default=0.0):
+    """Convert a value to float, returning ``default`` if not possible.
+
+    Args:
+        x: Value.
+        default (float): Value returned if the conversion fails.
+
+    Returns:
+        float: Converted value.
+    """
+    try:
+        return float(str(x).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+# Folders of a HULC installation (Windows) where its catalogue is looked for
+WINDOWS_CATALOGUE_FOLDERS = []
+CATALOGUE_NAME = "BDCatalogo.bdc"
+# Provinces whose climates are those of the Canary Islands (files zona<zone>c.met)
+CANARY_PROVINCES = ("Las Palmas", "Santa Cruz de Tenerife")
+
+
+def find_catalogue(catalogue=None):
+    """Path of the HULC catalogue (BDCatalogo.bdc).
+
+    It is the one given (a file, or a folder that contains it), the one of the
+    ``HULC_CATALOGUE`` environment variable or, on Windows, the one of the HULC
+    installation. On macOS and Linux it must be given.
+
+    Args:
+        catalogue (str, optional): file or folder of the catalogue.
+
+    Returns:
+        str or None: path of the catalogue, None if it is not found.
+
+    Raises:
+        FileNotFoundError: if the catalogue given does not exist.
+    """
+    given = catalogue or os.environ.get("HULC_CATALOGUE")
+    if given:
+        if os.path.isdir(given):
+            path = os.path.join(given, CATALOGUE_NAME)
+            if not os.path.isfile(path):
+                raise FileNotFoundError(f"no {CATALOGUE_NAME} in the folder {given}")
+            return path
+        if not os.path.isfile(given):
+            raise FileNotFoundError(f"HULC catalogue not found: {given}")
+        return given
+    if sys.platform.startswith("win"):
+        for folder in WINDOWS_CATALOGUE_FOLDERS:
+            path = os.path.join(os.path.expandvars(folder), CATALOGUE_NAME)
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def cte_weather_file(folder, climate_zone, province):
+    """Weather file of the CTE DB-HE for a climate zone, in a folder of the CTE
+    climates (zonaD3.met, zonaA3c.met for the Canary Islands...).
+
+    Args:
+        folder (str): folder with the CTE weather files.
+        climate_zone (str): climate zone of the project, e.g. "D3".
+        province (str): province of the project.
+
+    Returns:
+        str: path of the weather file.
+
+    Raises:
+        FileNotFoundError: if the folder has no file for that zone.
+    """
+    zone = str(climate_zone).strip().replace("α", "Alfa")
+    if zone.lower().startswith("alfa"):
+        zone = "Alfa" + zone[4:]
+    canary = str(province).strip() in CANARY_PROVINCES or zone.startswith("Alfa")
+    name = f"zona{zone}{'c' if canary else ''}.met"
+    path = os.path.join(folder, name)
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"no weather file {name} (climate zone {climate_zone}, "
+                                f"{province}) in {folder}")
+    return path
+
+
+def read_ctehexml(path, project_name=None, catalogue=None,
+                  include_geometry=True,
+                  weather_file=None, weather_type="MET",
+                  include_hvac=True,
+                  infiltration=None, internal_load_W_m2=4.4,
+                  ventilation_ach=None,
+                  use_cte_schedules=True,
+                  include_unconditioned=False,
+                  use_window_frame_conduct=True,
+                  flatten_roof=False,
+                  vertical_underground_walls=True,
+                  building_azimuth_sign=1):
+    """Read a HULC .ctehexml file and return an OpenSimula project dictionary.
+
+    Args:
+        path (str): Path of the .ctehexml file.
+        project_name (str, optional): Name of the OpenSimula project. If None,
+            it is taken from the file (``<nomPro>`` tag).
+        catalogue (str, optional): HULC catalogue (BDCatalogo.bdc), the file or
+            the folder that contains it. The materials, glazings and frames
+            that the .ctehexml refers to only by name are completed with the
+            properties of the catalogue. If None, the ``HULC_CATALOGUE``
+            environment variable or, on Windows, the HULC installation (see
+            `find_catalogue`); needed when the file refers to such elements.
+        include_geometry (bool): Add Building, Space, Building_surface,
+            Opening, schedules, etc. from the geometry of the file.
+        weather_file (str, optional): Weather file, or a folder with the
+            weather files of the CTE (the one of the climate zone of the
+            project is taken, see `cte_weather_file`); a File_met component
+            is added and referenced by ``simulation_file_met``.
+        weather_type (str): ``file_type`` of the File_met ("MET" or "TMY3").
+        include_hvac (bool): Add HVAC_perfect_system components to the spaces.
+        infiltration (float, optional): Infiltration air changes per hour.
+        internal_load_W_m2 (float): Internal load [W/m²] used when the space
+            has no conditions in the file.
+        ventilation_ach (float, optional): Hygienic ventilation air changes
+            per hour. ``infiltration`` and ``ventilation_ach`` are only used in
+            the spaces whose INF-METHOD is CRACK (those HULC does not apply
+            literally). With None (recommended) they are computed from the
+            file data, reproducing the breakdown of the HULC HE-1 report:
+
+            - ventilation = INF-FLOW weighted by PERCENTAGE-AIR-CHANGES over
+              the habitable volume:
+              (p0*|INF-FLOW[0]| + p1*|INF-FLOW[1]|)/(p0+p1) / V; without
+              INF-FLOW, ``<valorImpulsionAire>`` (l/s -> m³/h) / V.
+            - infiltration = ``<ValorN50Medido>``/20 if there is an
+              airtightness test; otherwise the AIR-CHANGES/HR of the
+              SPACE-CONDITIONS (n50 reference of INF-METHOD=CRACK) / 20;
+              otherwise 0.33 ach with a warning.
+
+            A number forces that value (for sensitivity tests).
+        use_cte_schedules (bool): Use the CTE schedules instead of the ones of
+            the file.
+        include_unconditioned (bool): If False, only the TYPE=CONDITIONED
+            spaces of HULC get an HVAC_perfect_system (and so a demand); the
+            UNCONDITIONED and UNHABITED ones float, as in HULC. True only for
+            diagnosis.
+        use_window_frame_conduct (bool): If True, when the FRAME-CONDUCT that
+            HULC stores in a WINDOW object is GREATER than that of the
+            catalogue frame (HULC has added the spacer bridge and the
+            ``porcentajeIncrementoU``), an own Frame of the opening type is
+            generated with that effective value (R = 1/FRAME-CONDUCT, without
+            subtracting films: it is not an air-to-air value). If the WINDOW
+            only copies the catalogue FRAME-CONDUCT (blind doors, no spacer),
+            nothing changes.
+        flatten_roof (bool): DIAGNOSIS ONLY (it falsifies the geometry):
+            replaces the real pitched roof by an equivalent flat ceiling. It
+            was added to isolate the view factor issue of OpenSimula under
+            the roof.
+        vertical_underground_walls (bool): With True, the HULC classification
+            is kept: walls declared UNDERGROUND-WALL (crawl space walls, walls
+            against the ground...) are UNDERGROUND even if vertical. With False
+            (diagnosis only) those vertical walls become EXTERIOR (they receive
+            sun and outdoor air that HULC does not apply), to avoid the ISO
+            13370 of OpenSimula on vertical surfaces. Horizontal slabs are
+            UNDERGROUND in both cases.
+        building_azimuth_sign (int): Sign applied to BUILD-PARAMETERS.AZIMUTH.
+
+    Returns:
+        tuple: (project, report), the OpenSimula project dictionary and a
+            report dictionary with useful information (components resolved
+            from the catalogue, unresolved ones, etc.).
+    """
+    xml_text = read_file(path)
+
+    # --- XML header ---
+    general_data = extract_general_data(xml_text)
+
+    # --- BDL block ---
+    bdl_text = extract_bdl_block(xml_text)
+    objects = parse_bdl_objects(bdl_text)
+
+    # --- Filter by type and convert ---
+    components = []
+    defined_material_names = set()
+
+    for obj in objects:
+        if obj["type"] == "MATERIAL":
+            comp = material_to_component(obj)
+            components.append(comp)
+            defined_material_names.add(comp["name"])
+
+    constructions = []
+    # Map base construction name -> real ABSORPTANCE, taken from the
+    # EXTERIOR-WALL/ROOF/UNDERGROUND-WALL objects (the data is there, not in
+    # LAYERS). If several walls use the same base construction with different
+    # ABSORPTANCE, a warning is printed and the first one is used.
+    absorptance_by_construction = {}
+    absorptance_warnings = []
+    for obj in objects:
+        if obj["type"] in ("EXTERIOR-WALL", "ROOF", "UNDERGROUND-WALL"):
+            p = obj["props"]
+            if "ABSORPTANCE" not in p:
+                continue
+            base = p.get("CONSTRUCCION_MURO", p.get("CONSTRUCTION", ""))
+            value = float(p["ABSORPTANCE"])
+            if base in absorptance_by_construction:
+                if abs(absorptance_by_construction[base] - value) > 1e-6:
+                    absorptance_warnings.append(
+                        f"{base}: {absorptance_by_construction[base]} vs {value} "
+                        f"(in {obj['name']})")
+            else:
+                absorptance_by_construction[base] = value
+    if absorptance_warnings:
+        print("WARNING: different ABSORPTANCE for the same base construction:")
+        for a in absorptance_warnings:
+            print("  ", a)
+
+    for obj in objects:
+        if obj["type"] == "LAYERS":
+            constructions.append(construction_to_component(
+                obj, absorptance_by_construction.get(obj["name"])))
+
+    # --- Openings (glazings, frames and opening types) ---
+    # Glazings and frames first, the Opening_type refer to them by name.
+    glazings = []
+    frames = []
+    opening_types = []
+    for obj in objects:
+        if obj["type"] == "GLASS-TYPE":
+            glazings.append(glass_type_to_component(obj))
+        elif obj["type"] in ("NAME-FRAME", "WINDOW-FRAME"):
+            frames.append(frame_to_component(obj))
+        elif obj["type"] == "GAP":
+            opening_types.append(gap_to_component(obj))
+
+    # --- References to elements NOT defined in the .ctehexml (they come
+    #     from the HULC catalogue) ---
+    # Materials referenced by the constructions:
+    referenced_materials = set()
+    for c in constructions:
+        for material_name in c["materials"]:
+            referenced_materials.add(material_name)
+    missing_materials = referenced_materials - defined_material_names
+
+    # Glazings and frames referenced by the opening types:
+    defined_glazing_names = {v["name"] for v in glazings}
+    defined_frame_names = {m["name"] for m in frames}
+    referenced_glazings = {h["glazing"] for h in opening_types}
+    referenced_frames = {h["frame"] for h in opening_types}
+    missing_glazings = referenced_glazings - defined_glazing_names
+    missing_frames = referenced_frames - defined_frame_names
+
+    # --- Resolution of the missing ones with the catalogue ---
+    resolved_from_catalogue = []
+    unresolved = sorted(missing_materials | missing_glazings | missing_frames)
+
+    if missing_materials or missing_glazings or missing_frames:
+        catalogue = find_catalogue(catalogue)
+        if catalogue is None:
+            raise ValueError(
+                f"the project refers to {len(unresolved)} elements of the HULC catalogue "
+                f"({', '.join(unresolved[:3])}...): give the catalogue (BDCatalogo.bdc) "
+                "with catalogue= (--catalogue) or the HULC_CATALOGUE environment variable")
+        cat_materials, cat_glazings, cat_frames = read_catalogue(catalogue)
+        # Indexes by normalised name (collapsed spaces), to resolve
+        # references that differ from the catalogue only in spaces.
+        idx_materials = {normalize_spaces(n): n for n in cat_materials}
+        idx_glazings = {normalize_spaces(n): n for n in cat_glazings}
+        idx_frames = {normalize_spaces(n): n for n in cat_frames}
+        unresolved = []
+
+        # Materials
+        for name in sorted(missing_materials):
+            comp = find_in_catalogue(name, cat_materials, idx_materials)
+            if comp is not None:
+                comp = dict(comp)
+                comp["name"] = name  # keep the name as referenced
+                components.append(comp)
+                defined_material_names.add(name)
+                resolved_from_catalogue.append(("Material", name))
+            else:
+                unresolved.append(name)
+        # Glazings
+        for name in sorted(missing_glazings):
+            comp = find_in_catalogue(name, cat_glazings, idx_glazings)
+            if comp is not None:
+                comp = dict(comp)
+                comp["name"] = name
+                glazings.append(comp)
+                resolved_from_catalogue.append(("Glazing", name))
+            else:
+                unresolved.append(name)
+        # Frames
+        for name in sorted(missing_frames):
+            comp = find_in_catalogue(name, cat_frames, idx_frames)
+            if comp is not None:
+                comp = dict(comp)
+                comp["name"] = name
+                frames.append(comp)
+                resolved_from_catalogue.append(("Frame", name))
+            else:
+                unresolved.append(name)
+
+    # Order of the component list (readability and dependencies):
+    #   materials -> glazings -> frames -> constructions -> opening types
+
+    # Construction for the OPAQUE part of the openings (blind door leaf and
+    # floating point residue of the fractions). Always generated because all
+    # the Opening_type refer to it: a standard ~4 cm wooden door leaf
+    # (U ≈ 2 W/m²K).
+    if not any(m.get("name") == "MADERA_PUERTA_OPACA"
+               for m in components if m.get("type") == "Material"):
+        components.append({
+            "type": "Material", "name": "MADERA_PUERTA_OPACA",
+            "conductivity": 0.18, "density": 600, "specific_heat": 1600,
+        })
+    constructions.append({
+        "type": "Construction", "name": OPAQUE_OPENING_CONSTRUCTION,
+        "materials": ["MADERA_PUERTA_OPACA"], "thicknesses": [0.04],
+        "solar_alpha": [0.6, 0.6], "lw_epsilon": [0.9, 0.9],
+    })
+
+    # --- Effective frame of the opening (FRAME-CONDUCT of each WINDOW) ---
+    # HULC stores a FRAME-CONDUCT in each WINDOW. It may be:
+    #   (a) a COPY of the FRAME-CONDUCT of the catalogue frame (GAP ->
+    #       NAME-FRAME), when there is no spacer bridge nor
+    #       porcentajeIncrementoU (e.g. blind doors). Nothing changes: the
+    #       catalogue Frame (air-to-air value, Rsi+Rse subtracted) is kept.
+    #   (b) a value RECALCULATED by HULC grouping frame + spacer bridge +
+    #       porcentajeIncrementoU, detected because it is GREATER than the
+    #       catalogue one. It is not air-to-air (e.g. 9.224 in ATECYR > 1/0.17
+    #       = 5.88): R = 1/FRAME-CONDUCT without subtracting anything. An own
+    #       Frame of the opening type is generated.
+    if use_window_frame_conduct:
+        fc_by_gap = frame_conduct_by_gap(objects)
+        for ot in opening_types:
+            info = fc_by_gap.get(ot["name"])
+            if info is None:
+                continue
+            fc, fa = info
+            if fc <= 0:
+                continue
+            current_frame = next((m for m in frames if m["name"] == ot["frame"]), None)
+            current_r = current_frame.get("thermal_resistance") if current_frame else None
+            # Air-to-air FRAME-CONDUCT of the catalogue, rebuilt from its
+            # surface-to-surface R (frame_to_component subtracted 0.17).
+            catalogue_fc = (1.0 / (current_r + 0.17)
+                            if (current_r is not None and current_r > 0) else 0.0)
+            # Only case (b): the window value exceeds the catalogue one.
+            if fc <= catalogue_fc + 0.05:
+                continue
+            new_r = max(round(1.0 / fc, 4), 0.005)   # no subtraction; defensive floor
+            new_name = f"{ot['name']}__MARCO_HULC"
+            if not any(m["name"] == new_name for m in frames):
+                frames.append({
+                    "type": "Frame",
+                    "name": new_name,
+                    "thermal_resistance": new_r,
+                    "solar_alpha": [round(fa, 4), round(fa, 4)],
+                })
+            ot["frame"] = new_name
+
+    components.extend(glazings)
+    components.extend(frames)
+    components.extend(constructions)
+    components.extend(opening_types)
+
+    # --- Project dictionary ---
+    if project_name is None:
+        project_name = general_data.get("nomPro", "Proyecto importado de HULC")
+
+    # --- Geometry (optional) ---
+    # Building, Space, Building_surface, Opening, ... from the geometry module.
+    n_geometry = {}
+    if include_geometry:
+        tree = geo.parse_bdl_tree(bdl_text)
+        floors = geo.extract_geometry(tree)
+        # REAL internal loads of the file (SPACE-CONDITIONS objects:
+        # occupancy, lighting, equipment, infiltration), so that the model
+        # uses the same loads as HULC instead of a generic profile.
+        conditions = geo.extract_space_conditions(tree)
+        # Conditions of the systems (setpoints, operation and
+        # heating/cooling season), also from the file. Their REAL
+        # schedules (SCHEDULE-PD -> Year/Week/Day_schedule) are translated
+        # below.
+        sys_conditions = geo.extract_system_conditions(tree)
+        sys_by_space = geo.extract_system_conditions_by_space(tree)
+        schedule_names = set()
+        for c in conditions.values():
+            for k in ("people_schedule", "lighting_schedule",
+                      "equip_schedule", "inf_schedule"):
+                if c.get(k):
+                    schedule_names.add(c[k])
+        for c in sys_conditions.values():
+            for k in ("heat_temp_sch", "cool_temp_sch", "heating_schedule",
+                      "cooling_schedule", "season_sch"):
+                if c.get(k):
+                    schedule_names.add(c[k])
+        schedule_components, schedule_map = geo.translate_schedules(
+            tree, sorted(schedule_names))
+        # Total thickness of each translated Construction, to give the
+        # exterior_perimeter_wall_thickness of the UNDERGROUND slabs the
+        # REAL thickness of the perimeter wall instead of the OpenSimula
+        # default (0.3 m).
+        construction_thicknesses = {
+            c["name"]: round(sum(c.get("thicknesses", [])), 4)
+            for c in constructions if c.get("thicknesses")
+        }
+
+        # Infiltration and hygienic ventilation data of the .ctehexml (so
+        # that geometry_to_components computes the ach of the
+        # INF-METHOD=CRACK spaces):
+        #  - <valorImpulsionAire>: HS3 supply flow in l/s.
+        #  - <ValorN50Medido>: n50 of the blower door test (0 if
+        #    <ensayoPermeabilidad> = NO).
+        #  - BUILD-PARAMETERS.INF-FLOW: pair (base, peak) in m³/h of the
+        #    infiltration computed by HULC.
+        #  - BUILD-PARAMETERS.PERCENTAGE-AIR-CHANGES: pair (base h, peak h)
+        #    with which HULC weights INF-FLOW along the day.
+        #  - SYSTEM-CONDITIONS.RECOV-EFF: efficiency of the ventilation
+        #    heat recovery (0 if none). It is the field used by the DOE-2
+        #    engine of HULC; it matches <recuperacionCalor> of the XML.
+        supply_flow_m3h = _num(general_data.get("valorImpulsionAire")) * 3.6
+        n50_measured = _num(general_data.get("ValorN50Medido")) or None
+        heat_recovery = 0.0
+        inf_flow = None
+        pct_air_changes = None
+        for obj in objects:
+            if obj["type"] == "BUILD-PARAMETERS":
+                v = obj["props"].get("INF-FLOW")
+                if isinstance(v, list):
+                    inf_flow = [abs(_num(x)) for x in v]
+                elif v is not None:
+                    inf_flow = [abs(_num(v))]
+                p = obj["props"].get("PERCENTAGE-AIR-CHANGES")
+                if isinstance(p, list):
+                    pct_air_changes = [_num(x) for x in p]
+                elif p is not None:
+                    pct_air_changes = [_num(p)]
+            elif obj["type"] == "SYSTEM-CONDITIONS":
+                eff = _num(obj["props"].get("RECOV-EFF", 0.0))
+                if eff > heat_recovery:
+                    heat_recovery = eff
+
+        geometry_components = geo.geometry_to_components(
+            floors,
+            include_hvac=include_hvac,
+            infiltration=infiltration,
+            ventilation_ach=ventilation_ach,
+            supply_flow_m3h=supply_flow_m3h or None,
+            inf_flow=inf_flow,
+            pct_air_changes=pct_air_changes,
+            n50_measured=n50_measured,
+            heat_recovery=heat_recovery,
+            internal_load_W_m2=internal_load_W_m2,
+            use_cte_schedules=use_cte_schedules,
+            flatten_roof=flatten_roof,
+            vertical_underground_walls=vertical_underground_walls,
+            space_conditions=conditions,
+            schedule_map=schedule_map,
+            schedule_components=schedule_components,
+            system_conditions=sys_conditions,
+            system_conditions_by_space=sys_by_space,
+            include_unconditioned=include_unconditioned,
+            construction_thicknesses=construction_thicknesses)
+
+        # UNDERGROUND surfaces refer to a construction with the unique name
+        # "<base>__<surface>". Those copies are created from the base
+        # construction because OpenSimula MODIFIES each UNDERGROUND
+        # construction when adding the ground layer (it appends a material
+        # and a thickness to "materials"/"thicknesses"). It must be a DEEP
+        # copy: with a shallow dict(original), two UNDERGROUND surfaces
+        # sharing a base construction would share the lists, and the
+        # ground layer added to the first one would leak into the second
+        # (more materials than thicknesses -> IndexError).
+        base_by_name = {c["name"]: c for c in constructions}
+        copies = []
+        for comp in geometry_components:
+            if (comp.get("type") == "Building_surface"
+                    and comp.get("surface_type") == "UNDERGROUND"):
+                copy_name = comp.get("construction", "")
+                if "__" in copy_name:
+                    base = copy_name.split("__", 1)[0]
+                    if base in base_by_name:
+                        original = base_by_name[base]
+                        new = copy.deepcopy(original)
+                        new["name"] = copy_name
+                        copies.append(new)
+        # Copies go before the geometry (they must exist when the
+        # surfaces refer to them).
+        components.extend(copies)
+        components.extend(geometry_components)
+        n_geometry = dict(Counter(c["type"] for c in geometry_components))
+        n_geometry["Construction_underground_copies"] = len(copies)
+
+    # --- Weather file ---
+    # OpenSimula needs a File_met component referenced by the project
+    # parameter "simulation_file_met". Only added if a file is given; the
+    # component is named after the file.
+    met_name = None
+    if weather_file is not None and os.path.isdir(weather_file):
+        weather_file = cte_weather_file(weather_file, general_data.get("zonaClimatica", ""),
+                                        general_data.get("provincia", ""))
+    if weather_file is not None:
+        met_name = os.path.splitext(os.path.basename(weather_file))[0]
+        components.append({
+            "type": "File_met",
+            "name": met_name,
+            "file_type": weather_type,        # "MET" or "TMY3"
+            "file_name": weather_file,
+        })
+
+    # --- True north correction (BUILD-PARAMETERS.AZIMUTH) ---
+    # HULC gives the azimuth of each wall in LOCAL coordinates of the project;
+    # BUILD-PARAMETERS.AZIMUTH (one per project, different from the AZIMUTH
+    # of each wall) is the rotation that aligns that local system with true
+    # north. It is a rigid rotation of the whole building: it is added to the
+    # azimuth of each surface AND its ref_point is rotated by the same angle
+    # (rotating the azimuth without moving ref_point breaks the building in
+    # 3D). x_polygon/y_polygon and width/height are local and do not change.
+    building_azimuth = 0.0
+    for obj in objects:
+        if obj["type"] == "BUILD-PARAMETERS":
+            building_azimuth = float(obj["props"].get("AZIMUTH", 0.0)) * building_azimuth_sign
+            break
+    if building_azimuth:
+        theta = math.radians(building_azimuth)
+        cos_t, sin_t = math.cos(theta), math.sin(theta)
+        for c in components:
+            if c.get("type") != "Building_surface":
+                continue
+            if "azimuth" in c:
+                c["azimuth"] = round(
+                    ((c["azimuth"] + building_azimuth + 180.0) % 360.0) - 180.0, 4)
+            if "ref_point" in c and c["ref_point"] is not None:
+                x0, y0, z0 = c["ref_point"]
+                x1 = x0 * cos_t - y0 * sin_t
+                y1 = x0 * sin_t + y0 * cos_t
+                c["ref_point"] = [round(x1, 4), round(y1, 4), z0]
+
+    project = {
+        "name": project_name,
+        "time_step": 3600,
+        "n_time_steps": 8760,
+        "initial_time": "01/01/2001 00:00:00",
+        "components": components,
+    }
+    if met_name is not None:
+        project["simulation_file_met"] = met_name
+
+    report = {
+        "climate_zone": general_data.get("zonaClimatica", "?"),
+        "province": general_data.get("provincia", "?"),
+        "n_materials": len(
+            [c for c in components if c["type"] == "Material"]
+        ),
+        "n_constructions": len(constructions),
+        "n_glazings": len(glazings),
+        "n_frames": len(frames),
+        "n_opening_types": len(opening_types),
+        "geometry_components": n_geometry,
+        "resolved_from_catalogue": resolved_from_catalogue,
+        "unresolved": unresolved,
+    }
+
+    return project, report

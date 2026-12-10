@@ -1,9 +1,11 @@
-"""Command line entry point: `opensimula gui [project.json]` and `opensimula examples`.
+"""Command line entry point: `opensimula gui [project.json]`, `opensimula examples` and
+`opensimula import-hulc file.ctehexml`.
 
 `gui` starts the OpenSimula app (gui/app.py, a marimo notebook) in the browser.
 It needs marimo, installed with the "gui" extra: `pip install "opensimula[gui]"`.
 `examples` copies the examples shipped with the package (opensimula/examples)
 to a folder, where they can be opened with `gui`.
+`import-hulc` converts a building of HULC (the Spanish CTE tool) to a project file.
 """
 
 import argparse
@@ -40,12 +42,62 @@ def main(argv=None):
         "folder", nargs="?", default="opensimula_examples",
         help="destination folder (default: opensimula_examples)",
     )
+    hulc = commands.add_parser(
+        "import-hulc",
+        help="convert a HULC project (.ctehexml) to an OpenSimula project file (JSON)",
+        description="Convert a building made with HULC (the Spanish CTE tool, .ctehexml file) "
+        "to an OpenSimula project: materials, constructions, openings, geometry, schedules, "
+        "space conditions and ideal loads systems. The HULC catalogue (BDCatalogo.bdc) "
+        "gives the materials the file only names: on Windows it is looked for in the HULC "
+        "installation, elsewhere give it with --catalogue.",
+    )
+    hulc.add_argument("file", help="HULC project file (.ctehexml)")
+    hulc.add_argument("-o", "--output", help="project file to write (default: the .ctehexml "
+                      "name with .json)")
+    hulc.add_argument("-c", "--catalogue", help="HULC catalogue, BDCatalogo.bdc")
+    hulc.add_argument("-w", "--weather", help="weather file (.met) of the project")
+    hulc.add_argument("--no-hvac", action="store_true", help="without ideal loads systems")
     args = parser.parse_args(argv)
 
     if args.command == "gui":
         return run_gui(args.project, port=args.port, headless=args.headless)
     if args.command == "examples":
         return copy_examples(args.folder)
+    if args.command == "import-hulc":
+        return import_hulc(args.file, args.output, args.catalogue, args.weather,
+                           include_hvac=not args.no_hvac)
+    return 0
+
+
+def import_hulc(file, output=None, catalogue=None, weather=None, include_hvac=True):
+    """Convert a HULC project (.ctehexml) to an OpenSimula project file (JSON).
+
+    Args:
+        file (str): HULC project file.
+        output (str, optional): JSON file to write; by default the name of the HULC
+            file with the extension .json.
+        catalogue (str, optional): HULC catalogue (BDCatalogo.bdc).
+        weather (str, optional): weather file (.met) of the project.
+        include_hvac (bool, optional): add ideal loads systems to the conditioned
+            spaces. Defaults to True.
+
+    Returns:
+        int: exit code (0 if the project was written).
+    """
+    import json
+    from opensimula.importers.hulc import read_ctehexml
+
+    source = pathlib.Path(file).expanduser()
+    target = pathlib.Path(output).expanduser() if output else source.with_suffix(".json")
+    try:
+        project, report = read_ctehexml(
+            str(source), catalogue=catalogue, include_geometry=True, weather_file=weather,
+            weather_type="MET", include_hvac=include_hvac, use_cte_schedules=True)
+    except (FileNotFoundError, ValueError) as error:
+        print(f"opensimula import-hulc: {error}", file=sys.stderr)
+        return 1
+    target.write_text(json.dumps(project, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(project['components'])} components written to {target.resolve()}")
     return 0
 
 
