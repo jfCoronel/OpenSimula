@@ -368,10 +368,10 @@ class HVAC_DX_system(Component):
 
         if self._Q_required > 0: # Heating    
             Q_eq,Q_coil,f_load = self._equipment.get_heating_load(self._T_idb, self._T_iwb, self._T_odb, self._T_owb,self._f_air,self._Q_required)
-            if f_load == 1:
-                state = 1
-            else:
+            if f_load == 1:  # at its capacity
                 state = 2
+            else:
+                state = 1
         elif self._Q_required < 0: # Cooling
             Q_eq, Q_coil, Q_lat,f_load = self._equipment.get_cooling_load(self._T_idb, self._T_iwb, self._T_odb,self._T_owb,self._f_air,self._Q_required)
             if f_load == 1:

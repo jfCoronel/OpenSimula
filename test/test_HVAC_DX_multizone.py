@@ -154,3 +154,14 @@ def test_heat_recovery_partial():
     assert partial.sum() > 0
     assert np.allclose(v(pro, "zone_0", "temperature")[partial], 21, atol=0.05)
     assert np.allclose(v(pro, "system", "Q_sensible")[partial], 0, atol=1)
+
+
+def test_state_of_heating():
+    """state 1 heating below the capacity (the zone at the setpoint), 2 at the capacity
+    (the zone below it); as in cooling (-1, -2)."""
+    pro = simulate(project([1500], {"spaces": "zone_0"}))
+    state, T = v(pro, "system", "state"), v(pro, "zone_0", "temperature")
+    assert (state == 1).sum() > 0 and np.allclose(T[state == 1], 21, atol=0.05)
+    pro = simulate(project([7000], {"spaces": "zone_0"}, days=1))
+    state, T = v(pro, "system", "state"), v(pro, "zone_0", "temperature")
+    assert (state == 2).sum() > 0 and np.all(T[state == 2] < 20.99)
