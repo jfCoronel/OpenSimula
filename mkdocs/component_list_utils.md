@@ -50,13 +50,14 @@ What each component reports (power at each time step):
 | | SOLAR_THERMAL | HEATING (solar collectors): heat given; DHW its share |
 | `HVAC_water_system` | ELECTRICITY | WATER_TRANSPORT (its secondary pumps; its generators report their own energy) |
 | `HVAC_water_circuit` | ELECTRICITY | WATER_TRANSPORT (its pumps) |
+| `DHW_demand` | SOLAR_THERMAL | DHW: its `solar_fraction` (a solar system not simulated) |
 | `Space` | ELECTRICITY | LIGHTING; EQUIPMENT (other gains, carrier given by `equipment_carrier`) |
 
 AMBIENT is the energy heat pumps take from the environment while heating (none in cooling), and SOLAR_THERMAL the heat of solar collectors: renewable energy produced on site, renewable primary energy, not in the totals of final energy. THERMAL is heat with no equipment behind it: it is not final energy until `report()` is given a reference generator.
 
 #### Parameters
 
-- **components** [_component_list_, default = []]: Systems to count (`HVAC_DX_system`, `HVAC_MDX_system`, `HVAC_SZW_system`, `HVAC_MZW_system`, `HVAC_perfect_system`, `HVAC_water_generator`, `HVAC_water_system`, `HVAC_water_circuit`). Empty: all those of the project.
+- **components** [_component_list_, default = []]: Systems to count (`HVAC_DX_system`, `HVAC_MDX_system`, `HVAC_SZW_system`, `HVAC_MZW_system`, `HVAC_perfect_system`, `HVAC_water_generator`, `HVAC_water_system`, `HVAC_water_circuit`, `DHW_demand`). Empty: all those of the project.
 - **zones** [_component_list_, default = []]: `Space` or `Load_space` whose floor area is the reference area and whose lighting and equipment are counted. Empty: all those of the project.
 - **reference_area** [_float_, unit = "m²", default = 0, min = 0]: Area of the indicators per m². 0: the sum of the `floor_area` of the zones.
 - **equipment_carrier** [_option_, default = "ELECTRICITY", options = ["ELECTRICITY", "NATURAL_GAS", "LPG", "DIESEL", "BIOMASS"]]: Carrier of the equipment of the spaces (their other gains).
@@ -144,7 +145,7 @@ Verification of the Spanish CTE DB-HE 2019, sections HE0 (limitation of the ener
 - In residencial privado, the heat with no system behind it (ideal systems, coils with no water system) is given by the reference systems of table 4.5-HE0: natural gas, 0.92 on the higher heating value (× `hhv_lhv_ratio` on the lower heating value, the one of the final energy), and electricity, EER 2.60.
 - C_ep,nren and C_ep,tot per m² of the reference area of the energy component are compared with the limits of tables 3.1 and 3.2-HE0 for the winter climate zone, the use and the intervention; for other uses the limits depend on the carga interna media C_FI. The extrapeninsular multipliers apply when the energy component uses the factors of Baleares, Canarias or Ceuta y Melilla.
 - The hours outside setpoint of the building (each hour once, when any zone is more than 1 K outside its setpoints) must not exceed 4 % of the occupation time, the hours of the `period` of the comfort component (all hours for residencial privado; the occupied hours for other uses).
-- **HE4**, if the building has DHW: the renewable part of the DHW demand must be at least 70 % (60 % below 5000 l/day); it applies above 100 l/day at 60 °C (Anejo F). The demand is the heat the water generators give to DHW, which includes the losses of distribution, storage and recirculation, plus the demand not met. Its renewable part, following the procedure of HE4 3.1 (only on site or nearby): the heat of the solar collectors; the ambient energy of electric heat pumps, Q·(1 − 1/SCOP_dhw), if their seasonal SCOP_dhw over the simulated period is at least 2.5; the heat of biomass boilers times fp,ren / fp,tot. Electricity from the grid and fossil fuels give none. Thermally driven heat pumps, district heating, photovoltaics and waste heat are not modelled.
+- **HE4**, if the building has DHW: the renewable part of the DHW demand must be at least 70 % (60 % below 5000 l/day); it applies above 100 l/day at 60 °C (Anejo F). The demand is the heat the water generators give to DHW, which includes the losses of distribution, storage and recirculation, plus the demand not met. Its renewable part, following the procedure of HE4 3.1 (only on site or nearby): the heat of the solar collectors; the ambient energy of electric heat pumps, Q·(1 − 1/SCOP_dhw), if their seasonal SCOP_dhw over the simulated period is at least 2.5; the heat of biomass boilers times fp,ren / fp,tot; the `solar_fraction` of the `DHW_demand` components (solar systems not simulated). Electricity from the grid and fossil fuels give none. Thermally driven heat pumps, district heating, photovoltaics and waste heat are not modelled.
 
 #### Parameters
 
@@ -167,6 +168,7 @@ Verification of the Spanish CTE DB-HE 2019, sections HE0 (limitation of the ener
 
 - `dhw_reference_demand(bedrooms=None, dwellings=None, centralised=False, persons=None, use=None)`: reference DHW demand of Anejo F in l/day at 60 °C (without losses): 28 l/day·person with the minimum occupation of table a by bedrooms (a number, or a list with the bedrooms of each dwelling) and the centralisation factor of table b; for other uses the l/day·person of table c (`use`, e.g. "Oficinas", "Hotel ***") times `persons`.
 - `mains_temperatures(capital, altitude=None)`: the 12 monthly mains water temperatures of Anejo G for a province capital, corrected for the altitude of another place; for the `mains_monthly_temperatures` of a `DHW_demand`.
+- `province_capital(province)`: the capital of a province as named in Anejo G (e.g. "Coruña, A" → "A Coruña", "Illes Balears" → "Palma de Mallorca"), None if not known.
 - `he4_minimum_share(daily_demand)`: 0.70, 0.60 below 5000 l/day, 0 at 100 l/day or less.
 - `dhw_profile_schedules(name)`: the hourly DHW profile of dwellings (Anejo D) as schedules.
 

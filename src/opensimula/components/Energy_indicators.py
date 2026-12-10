@@ -33,6 +33,7 @@ CONSUMER_TYPES = [
     "HVAC_water_generator",
     "HVAC_water_system",
     "HVAC_water_circuit",
+    "DHW_demand",
 ]
 ZONE_TYPES = ["Space", "Load_space"]
 # Carriers a user can give (equipment, extra uses, custom factors)

@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import opensimula as osm
+from opensimula.cte import mains_temperatures
 from opensimula.importers.hulc import read_ctehexml
 from opensimula.importers.hulc.ctehexml import read_file
 from opensimula.importers.hulc.systems import convert_systems, curve_expression, parse_curves
@@ -49,8 +50,7 @@ UNIZONA = """<Sistemas>
 <EQ_ED_AireAire_BDC nombre="EQ4"><capTotRefNom>2.2</capTotRefNom><capSenRefNom>1.76</capSenRefNom>
 <conRefNom>0.44</conRefNom><capCalNom>2.5</capCalNom><conCalNom>0.48</conCalNom><vImpulsionNom>360</vImpulsionNom>
 </EQ_ED_AireAire_BDC></equipos><vVentilacion>90</vVentilacion></SIS_ClimatizacionUnizona>
-<SIS_Mixto nombre="SIS"><unidades_terminales><UT_AguaCaliente nombre="UT1"><zona>"Z2"</zona>
-<capNom>2</capNom></UT_AguaCaliente></unidades_terminales></SIS_Mixto>
+<SIS_Conductos nombre="SIS"><zonaControl>"Z2"</zonaControl></SIS_Conductos>
 <SIS_Autonomo nombre="SIS1"><equipos><EQ_ED_UnidadExterior nombre="EQ1"><capTotRefNom>3</capTotRefNom>
 </EQ_ED_UnidadExterior></equipos><unidades_terminales><UT_ED_UnidadInterior nombre="UT2"><zona>"Z2"</zona>
 <capTotRefNom>3</capTotRefNom></UT_ED_UnidadInterior></unidades_terminales></SIS_Autonomo>
@@ -68,7 +68,7 @@ def test_single_zone_unit_and_zones_with_systems_not_converted():
     # the control of the zone, from its ideal system
     assert system["heating_setpoint"] == "20*f" and system["system_on_off"] == "f"
     assert system["input_variables"] == ["f = sch.values"]
-    # Z2 has radiators (SIS_Mixto, not converted yet) and a split: the split waits
+    # Z2 has a ducted unit (SIS_Conductos, not converted yet) and a split: the split waits
     assert result["served"] == {"Z1": "SIS5"} and result["pending"] == ["Z2"]
     reasons = {name: reason for name, _, reason in result["skipped"]}
     assert "not converted yet" in reasons["SIS"] and "Z2" in reasons["SIS1"]
@@ -123,3 +123,121 @@ def test_spaces_without_system(tmp_path):
     assert len([c for c in project["components"] if c["type"] == "HVAC_perfect_system"]) == 4
     with pytest.raises(ValueError, match="systems must be"):
         read_ctehexml(str(BUILDING), catalogue=CATALOGUES[0], systems="OTHER")
+
+
+WATER = """<Sistemas>
+<SIS_Mixto nombre="SIS"><porcentajeES>50</porcentajeES><multiplicador>1</multiplicador>
+<tImpulsionACS>55</tImpulsionACS><tImpulsionCal>50</tImpulsionCal><equipos>
+<EQ_Caldera nombre="SIS_EQ1"><capNom>24</capNom><renNom>0.95</renNom><tipoEnergia>"Gas Natural"</tipoEnergia>
+</EQ_Caldera>
+<EQ_Acumulador_AC nombre="SIS_EQ2"><Volumen>150</Volumen><UA>0.9</UA><tConsignaBaja>60</tConsignaBaja>
+<tConsignaAlta>70</tConsignaAlta><temperaturaEntrada>14</temperaturaEntrada><temperaturaAmbiente>22</temperaturaAmbiente>
+</EQ_Acumulador_AC></equipos><unidades_terminales>
+<UT_AguaCaliente nombre="SIS_UT1"><zona>"Z1"</zona><capNom>1.5</capNom><multiplicador>2</multiplicador></UT_AguaCaliente>
+<UT_AguaCaliente nombre="SIS_UT2"><zona>"Z2"</zona><capNom>2</capNom><multiplicador>1</multiplicador></UT_AguaCaliente>
+</unidades_terminales><demandas><DemandaACS nombre="SIS_ACS1"><conACSDiario>112</conACSDiario><TUso>45</TUso>
+<TRed>13.5</TRed></DemandaACS></demandas>
+""" + "".join(f"<porcentajeES_{m:02d}>{10 * m}</porcentajeES_{m:02d}>" for m in range(1, 13)) + """
+</SIS_Mixto>
+<SIS_Acs nombre="SIS"><multiplicador>2</multiplicador><tImpulsion>60</tImpulsion><equipos>
+<EQ_ED_AireAgua_BDC nombre="EQ5"><capNom>10</capNom><conNom>4</conNom><tipoEnergia>"Electricidad"</tipoEnergia>
+</EQ_ED_AireAgua_BDC></equipos><demandas><DemandaACS nombre="ACS2"><conACSDiario>300</conACSDiario><TUso>60</TUso>
+<TRed>13.5</TRed></DemandaACS></demandas></SIS_Acs>
+<SIS_Acs nombre="SIS9"><equipos><EQ_Caldera nombre="EQ6"><capNom>10</capNom><tipoEnergia>"Carbon"</tipoEnergia>
+</EQ_Caldera></equipos></SIS_Acs>
+</Sistemas>"""
+
+
+def test_water_systems():
+    result = convert_systems(WATER, {"Z1": control("Z1"), "Z2": control("Z2")})
+    c = {x["name"]: x for x in result["components"]}
+    # SIS_Mixto: the plant with the tank (thermostat from the low to the high setpoint)
+    plant, tank = c["SIS"], c["SIS_EQ2"]
+    assert plant["type"] == "HVAC_water_system" and plant["tank"] == "SIS_EQ2"
+    assert plant["heating_water_setpoint"] == "70" and tank["dead_band"] == 10
+    assert tank["volume"] == 150 and tank["ambient_temperature"] == "22"
+    boiler = c["SIS_EQ1"]
+    assert boiler["fuel"] == "NATURAL_GAS" and boiler["nominal_heating_capacity"] == pytest.approx(24000)
+    assert boiler["efficiency_expression"] == "1" and plant["generators"] == ["SIS_EQ1_generator"]
+    # the radiators, on a circuit with a mixing valve at the heating supply temperature
+    circuit = c["SIS_heating"]
+    assert circuit["water_system"] == "SIS" and circuit["heating_supply_setpoint"] == "50"
+    assert c["SIS_heating_pump"]["nominal_power"] == 0
+    radiator = c["SIS_UT1"]
+    assert radiator["nominal_heat_output"] == pytest.approx(3000)  # multiplier of the unit
+    assert radiator["nominal_conditions"] == [50, 40, 20]
+    system = c["SIS_UT1_system"]
+    assert system["space"] == "Z1" and system["water_system"] == "SIS_heating"
+    assert system["heating_setpoint"] == "20*f" and system["system_on_off"] == "f"
+    # DHW: daily volume with the profile of the DB-HE, monthly solar fraction
+    dhw = c["SIS_ACS1"]
+    assert dhw["volume_flow"] == "112 * f" and dhw["use_temperature"] == "45"
+    assert dhw["mains_temperature"] == "13.5"
+    assert evaluate(dhw["solar_fraction"], month=3) == pytest.approx(0.3)
+    assert "dhw_profile_residential" in c
+    # SIS_Acs, a heat pump without tank, two equal systems: the second "SIS" is renamed
+    hp, plant2 = c["SIS_2_EQ5"], c["SIS_2"]
+    assert hp["type"] == "Chiller_heat_pump" and hp["chiller_type"] == "HEAT_PUMP"
+    assert hp["nominal_heating_power"] == pytest.approx(4000)
+    assert c["SIS_2_EQ5_generator"]["number_of_units"] == 2
+    assert plant2["heating_water_setpoint"] == "60" and plant2["dhw_priority"]
+    assert c["SIS_2_ACS2"]["volume_flow"] == "600 * f" and c["SIS_2_ACS2"]["solar_fraction"] == "0"
+    # unknown fuel: not converted
+    reasons = {name: reason for name, _, reason in result["skipped"]}
+    assert "Carbon" in reasons["SIS9"]
+    assert result["services"] == {"Z1": ["HEATING"], "Z2": ["HEATING"]}
+
+
+@needs_catalogue
+@needs_weather
+def test_radiators_and_dhw_in_the_test_building(tmp_path):
+    """A boiler with radiators in one zone of the test building (instead of the
+    multisplit) and its DHW boiler: in a residential building the substitution system
+    cools that zone."""
+    text = BUILDING.read_text(encoding="utf-8")
+    start, end = text.index("<SIS_Autonomo2"), text.index("</SIS_Autonomo2>") + len("</SIS_Autonomo2>")
+    mixto = WATER[len("<Sistemas>"):WATER.index("<SIS_Acs")].replace('"Z1"', '"P02_E01"').replace('"Z2"', '"P02_E02"')
+    text = text[:start] + mixto + text[end:]
+    text = text.replace("<tipoUso>I_Media-8h-Acondicionado</tipoUso>", "<tipoUso>Residencial</tipoUso>")
+    path = tmp_path / "radiators.ctehexml"
+    path.write_text(text, encoding="utf-8")
+    project, report = read_ctehexml(str(path), catalogue=CATALOGUES[0], weather_file=str(WEATHER),
+                                    systems="HULC")
+    systems = report["systems"]
+    assert systems["substitution"] == {"P02_E01": ["COOLING"], "P02_E02": ["COOLING"]}
+    ideal = {c["spaces"]: c for c in project["components"] if c["type"] == "HVAC_perfect_system"}
+    assert ideal["P02_E01"]["heating_setpoint"] == "-100"
+    assert set(ideal) == {"P02_E01", "P02_E02", "P02_E03", "P02_E04"}
+    sim = osm.Simulation()
+    sim.console_print = False
+    pro = sim.new_project("p")
+    pro.read_dict(project)
+    pro.parameter("initial_time").value = "15/01/2001 00:00:00"
+    pro.parameter("n_time_steps").value = 48
+    pro.simulate(progress=lambda i, n: None)
+
+    def total(component, variable):
+        return np.asarray(pro.component(component).variable(variable).values).sum()
+
+    # mains water: Anejo G of the province (Madrid) at the altitude of the project
+    for d in [c for c in project["components"] if c["type"] == "DHW_demand"]:
+        assert d["mains_temperature"] == "T_month"
+        assert d["mains_monthly_temperatures"] == pytest.approx(mains_temperatures("Madrid", 677), abs=0.01)
+
+    def named(kind):
+        return [c["name"] for c in project["components"] if c["type"] == kind]
+
+    radiators = sum(total(r, "Q") for r in named("HVAC_radiator_system"))
+    assert radiators > 0
+    # the plant of the radiators (the second "SIS" of the file): generators = loads +
+    # losses + stored, loads = radiators + DHW
+    p = [c["water_system"] for c in project["components"] if c["type"] == "HVAC_water_circuit"][0]
+    balance = (total(p, "Q_generators") + total(p, "Q_loads") + total(p, "Q_loss")
+               + total(p, "Q_pump") - total(p, "delta_U"))
+    assert abs(balance) < 1e-3 * total(p, "Q_generators")
+    dhw = [c["name"] for c in project["components"] if c["type"] == "DHW_demand" and c["water_system"] == p][0]
+    assert total(dhw, "Q_solar") == pytest.approx(0.1 * total(dhw, "Q_demand"))  # January: 10 %
+    assert -total(p, "Q_loads") == pytest.approx(
+        radiators + total(dhw, "Q_supplied") - total(dhw, "Q_solar"), rel=0.02)
+    for d in named("DHW_demand"):
+        assert total(d, "Q_unmet") == pytest.approx(0, abs=1)
