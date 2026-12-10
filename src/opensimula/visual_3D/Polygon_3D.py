@@ -1,5 +1,7 @@
 import math
 import numpy as np
+from shapely import make_valid
+from shapely.errors import GEOSException
 from shapely.geometry import Polygon, MultiPoint
 from shapely.ops import triangulate as shapely_triangulate, unary_union
 
@@ -215,11 +217,11 @@ class Polygon_3D():
                 shadow_polygon, (sun_x, sun_y, sun_z), cos_sun
             )
             if projected is not None:
-                sunny_polygon = sunny_polygon.difference(projected)
+                sunny_polygon = _difference(sunny_polygon, projected)
                 if sunny_polygon.is_empty:  # Fully shaded, nothing left to cut
                     return None, self.shapely_polygon
 
-        shadow_polygon = self.shapely_polygon.difference(sunny_polygon)
+        shadow_polygon = _difference(self.shapely_polygon, sunny_polygon)
         if shadow_polygon.is_empty:
             shadow_polygon = None
         return sunny_polygon, shadow_polygon
@@ -351,6 +353,12 @@ class Polygon_3D():
             pol_3D = Polygon_3D(self.name+"_sunny",self.origin, self.azimuth, self.altitude, exterior_pol, holes,color=self.color,opacity=self.opacity)
         else:
             pol_3D = Polygon_3D(self.name+"_shadow",self.origin, self.azimuth, self.altitude, exterior_pol, holes, color="gray3")
+        # the parts keep where their polygon came from (a viewer selects and
+        # filters by them)
+        pol_3D.component = self.component
+        pol_3D.component_type = self.component_type
+        pol_3D.surface_type = self.surface_type
+        pol_3D.spaces = list(self.spaces)
         return pol_3D
     
     def get_angle_with_normal(self, sol_azimuth, sol_altitude):
@@ -360,3 +368,12 @@ class Polygon_3D():
                               math.cos(alt_r)*math.sin(azi_r-math.pi/2), math.sin(alt_r)])
         return np.arccos(np.clip(np.dot(self.normal_vector, sol_vector), -1.0, 1.0))
 
+
+def _difference(polygon, other):
+    """polygon minus other. Projections of nearly degenerate polygons (e.g. walls
+    seen almost edge-on) can be invalid geometries, on which GEOS fails: the
+    difference is then made with both repaired."""
+    try:
+        return polygon.difference(other)
+    except GEOSException:
+        return make_valid(polygon).difference(make_valid(other))

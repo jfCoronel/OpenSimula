@@ -500,7 +500,7 @@ class Project(Parameter_container):
 
         return errors
 
-    def simulate(self, progress=None):
+    def simulate(self, progress=None, shadow_progress=None):
         """Run the time simulation of the project
 
         Orders the components, runs pre_simulation() on them and then, for each of the
@@ -515,6 +515,10 @@ class Project(Parameter_container):
             progress (callable, optional): called after each time step as
                 `progress(step, n_time_steps)`, with step from 1 to n_time_steps.
                 Defaults to None.
+            shadow_progress (callable, optional): called while the shadows are
+                calculated before the time steps (with shadow_calculation other
+                than "NO"), after each sun position, as `shadow_progress(done,
+                total)`. Defaults to None.
         """
         n = self.parameter("n_time_steps").value
         date = dt.datetime.strptime(
@@ -556,7 +560,7 @@ class Project(Parameter_container):
         if self.parameter("shadow_calculation").value != "NO":
             self.create_3D_environment(self.env_3D)
             self._sim_.message(Message("Calculating solar direct shadows ...", "CONSOLE"))
-            self.env_3D.calculate_solar_tables()
+            self.env_3D.calculate_solar_tables(progress=shadow_progress)
         self._pre_simulation_(n, delta_t)
         self._sim_df = pd.DataFrame({"dates": self.dates()})
         self._sim_df["n_iterations"] = 0
@@ -756,16 +760,31 @@ class Project(Parameter_container):
                 name for name in parameters["spaces"].value if name != "not_defined"
             ]
            
-    def geometry_dict(self):
+    def geometry_dict(self, shadow_date=None):
         """Geometry of the project as plain data, for a 3D viewer
+
+        Args:
+            shadow_date (datetime, optional): with a date, the surfaces are split
+                into their sunny and shaded parts for the sun of that date and
+                time (with the weather file of the project, as show_3D_shadows).
 
         Returns:
             dict: {"meshes": [...], "spaces": [...]}, one mesh per polygon with
-                its triangles and the component and spaces it belongs to
+                its triangles and the component and spaces it belongs to; with
+                a shadow_date also "sun": "day", "night" or "no weather"
         """
         env_3D = Environment_3D()
         self.create_3D_environment(env_3D)
-        return env_3D.geometry_dict()
+        if shadow_date is None:
+            return env_3D.geometry_dict()
+        file_met = self.parameter("simulation_file_met").component
+        if file_met is None:
+            return {**env_3D.geometry_dict(), "sun": "no weather"}
+        cosines = file_met.sun_cosines(shadow_date)
+        if len(cosines) != 3:
+            return {**env_3D.geometry_dict(), "sun": "night"}
+        env_3D.calculate_shadows(cosines)
+        return {**env_3D.geometry_dict(polygons_type="Building_shadows"), "sun": "day"}
 
     def show_3D(self):
         """Show the 3D geometry of the project (Plotly)"""

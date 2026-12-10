@@ -133,8 +133,9 @@ dmypy.json
 paper/paper.pdf
 paper/jats/
 
-# HULC catalogue used by future/hulc_to_opensimula (not redistributed)
-future/hulc_to_opensimula/BDCatalogo.bdc*
+# local data of the HULC importer tests: the HULC catalogue (not redistributed), the CTE
+# weather files (downloaded from codigotecnico.org) and HULC outputs
+test/data/hulc/local/
 
 # local test cases prepared for manual checks in the app (see ROADMAP)
 pruebas/

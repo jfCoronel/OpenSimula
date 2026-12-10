@@ -11,6 +11,7 @@ makes it reactive in Marimo and observable in Jupyter.
 """
 
 import copy
+import datetime as dt
 import pathlib
 
 import anywidget
@@ -113,6 +114,9 @@ class ProjectEditor(anywidget.AnyWidget):
     schema = traitlets.Dict({}).tag(sync=True)
     errors = traitlets.List([]).tag(sync=True)
     geometry = traitlets.Dict({}).tag(sync=True)
+    # date and time of the sun of the shadows of the 3D view ("YYYY-MM-DDTHH:MM"),
+    # "" for no shadows
+    shadow_date = traitlets.Unicode("").tag(sync=True)
     pending = traitlets.List([]).tag(sync=True)
 
     def __init__(self, project=None, value=None, schema=None, **kwargs):
@@ -127,6 +131,7 @@ class ProjectEditor(anywidget.AnyWidget):
         self._applied_ = copy.deepcopy(self.value)
         self.refresh_geometry()
         self.observe(self._value_edited_, names="value")
+        self.observe(lambda change: self.refresh_geometry(), names="shadow_date")
         self.on_msg(self._handle_message_)
 
     def refresh_geometry(self):
@@ -137,7 +142,16 @@ class ProjectEditor(anywidget.AnyWidget):
         relative to the building, which the document alone does not give. So it
         follows apply(), not every keystroke.
         """
-        self.geometry = self._project_.geometry_dict() if self._project_ else {}
+        if not self._project_:
+            self.geometry = {}
+            return
+        date = None
+        if self.shadow_date:
+            try:
+                date = dt.datetime.fromisoformat(self.shadow_date)
+            except ValueError:
+                date = None
+        self.geometry = self._project_.geometry_dict(shadow_date=date)
 
     @property
     def project(self):

@@ -394,16 +394,24 @@ class Environment_3D:
                 return i
         return None
     
-    def calculate_solar_tables(self):
-        self._calculate_shadow_interpolation_table()
+    def calculate_solar_tables(self, progress=None):
+        """Sunny fractions of the surfaces for a grid of sun positions (direct) and
+        their integral over the sky (diffuse).
+
+        Args:
+            progress (callable, optional): called after each sun position of the
+                grid as `progress(done, total)`.
+        """
+        self._calculate_shadow_interpolation_table(progress)
         self._calculate_diffuse_shadow()
         self.solar_tables_calculated = True
 
-    def _calculate_shadow_interpolation_table(self):
+    def _calculate_shadow_interpolation_table(self, progress=None):
         self.shadow_azimuth_grid = np.linspace(0, 350, 36)
         self.shadow_altitude_grid = np.linspace(-85, 85, 18)
         sunny_polygons = self.get_sunny_polygon_list()
         self.sunny_fraction_tables = np.zeros((len(sunny_polygons), 36, 18))
+        n_positions = len(self.shadow_azimuth_grid) * len(self.shadow_altitude_grid)
         j = 0
         for azimuth in self.shadow_azimuth_grid:
             azi_rd = math.radians(azimuth)
@@ -423,6 +431,8 @@ class Environment_3D:
                 for i in range(len(sunny_frac)):
                     self.sunny_fraction_tables[i][j][k] = sunny_frac[i]
                 k = k + 1
+                if progress is not None:
+                    progress(j * len(self.shadow_altitude_grid) + k, n_positions)
             j = j + 1
         
         # Interpolation tables. Where the sun is behind a polygon its sunny fraction drops to 0,

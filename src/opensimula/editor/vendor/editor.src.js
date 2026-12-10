@@ -273,6 +273,9 @@ export default {
               <select class="osm-space-filter"></select>
             </label>
             <label><input type="checkbox" class="osm-openings" checked> Openings</label>
+            <label title="Sunny and shaded parts of the surfaces for the sun of a date and time (weather file of the project)"><input type="checkbox" class="osm-shadows"> Shadows</label>
+            <input type="datetime-local" class="osm-shadow-date" step="3600" hidden>
+            <span class="osm-sun-note"></span>
             <span class="osm-view-count"></span>
           </div>
           <div class="osm-plot"></div>
@@ -317,6 +320,9 @@ export default {
     const spaceFilter = view.querySelector(".osm-space-filter");
     const openingsToggle = view.querySelector(".osm-openings");
     const viewCount = view.querySelector(".osm-view-count");
+    const shadowsToggle = view.querySelector(".osm-shadows");
+    const shadowDate = view.querySelector(".osm-shadow-date");
+    const sunNote = view.querySelector(".osm-sun-note");
     const graphPanel = root.querySelector(".osm-graph");
     const graphToggle = bar.querySelector(".osm-graph-toggle");
     const graphFilter = graphPanel.querySelector(".osm-graph-filter");
@@ -799,6 +805,10 @@ export default {
         return;
       }
       plot.classList.remove("osm-view-empty");
+      sunNote.textContent = {
+        night: "the sun is below the horizon",
+        "no weather": "no weather file in the project (simulation_file_met)",
+      }[geometry.sun] || "";
 
       const { active, ghost } = splitMeshes(geometry, filters);
       const { traces, infos } = geometryTraces(active, ghost, selectedComponentName());
@@ -939,6 +949,32 @@ export default {
     openingsToggle.onchange = () => {
       filters.openings = openingsToggle.checked;
       renderView();
+    };
+
+    // Shadows: Python splits the surfaces into their sunny and shaded parts for
+    // the sun of the date (shadow_date) and sends the geometry again.
+    function defaultShadowDate() {
+      // 21 June at noon, of the year of the simulation
+      const start = String((model.get("value") || {}).initial_time || "");
+      const year = (start.match(/\d{4}/) || ["2001"])[0];
+      return `${year}-06-21T12:00`;
+    }
+
+    function sendShadowDate() {
+      const date = shadowsToggle.checked ? shadowDate.value : "";
+      sunNote.textContent = shadowsToggle.checked ? "calculating shadows…" : "";
+      model.set("shadow_date", date);
+      model.save_changes();
+    }
+
+    shadowsToggle.onchange = () => {
+      shadowDate.hidden = !shadowsToggle.checked;
+      if (shadowsToggle.checked && !shadowDate.value) shadowDate.value = defaultShadowDate();
+      sendShadowDate();
+    };
+
+    shadowDate.onchange = () => {
+      if (shadowsToggle.checked && shadowDate.value) sendShadowDate();
     };
 
     function resizeView() {

@@ -17,6 +17,7 @@ nav:
     - Getting started: getting_started.md
     - Examples: examples.md
     - User guide: user_guide.md
+    - Importing projects: importers.md
     - Components: component_list.md
     - About:
         - Validation: validation.md

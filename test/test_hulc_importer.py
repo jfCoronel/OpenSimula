@@ -1,0 +1,119 @@
+"""Importer of HULC projects (.ctehexml), opensimula.importers.hulc, with the test
+building of the TFG (an office building of ATECYR, climate zone D3, Madrid).
+
+The HULC catalogue (BDCatalogo.bdc) is not redistributed and the CTE weather files are
+downloaded from codigotecnico.org: the tests that need them look for them in the local
+folder test/data/hulc/local (ignored by git), or the catalogue in the HULC_CATALOGUE
+environment variable, and are skipped when they are not there."""
+
+import glob
+import os
+import pathlib
+
+import numpy as np
+import pytest
+
+import opensimula as osm
+from opensimula.gui import main
+from opensimula.importers.hulc import read_ctehexml
+from opensimula.importers.hulc.importer import cte_weather_file, find_catalogue
+
+DATA = pathlib.Path(__file__).parent / "data" / "hulc"
+BUILDING = DATA / "edificio_pmt_atecyr_sis3.ctehexml"
+LOCAL = DATA / "local"
+CATALOGUES = glob.glob(str(LOCAL / "BDCatalogo.bdc*"))
+CATALOGUE = os.environ.get("HULC_CATALOGUE") or (CATALOGUES[0] if CATALOGUES else None)
+WEATHER = LOCAL / "CTEdatosMET_20140418"
+needs_catalogue = pytest.mark.skipif(CATALOGUE is None, reason="no HULC catalogue (BDCatalogo.bdc)")
+needs_weather = pytest.mark.skipif(not WEATHER.is_dir(), reason="no CTE weather files")
+
+
+def test_the_catalogue_is_needed(monkeypatch):
+    """The building refers to materials of the HULC catalogue only by name."""
+    monkeypatch.delenv("HULC_CATALOGUE", raising=False)
+    monkeypatch.setattr("sys.platform", "darwin")
+    with pytest.raises(ValueError, match="HULC catalogue"):
+        read_ctehexml(str(BUILDING))
+    with pytest.raises(FileNotFoundError):
+        read_ctehexml(str(BUILDING), catalogue="/no/such/BDCatalogo.bdc")
+
+
+def test_find_catalogue(tmp_path, monkeypatch):
+    monkeypatch.delenv("HULC_CATALOGUE", raising=False)
+    monkeypatch.setattr("sys.platform", "linux")
+    assert find_catalogue() is None
+    (tmp_path / "BDCatalogo.bdc").write_text("x")
+    assert find_catalogue(str(tmp_path)) == str(tmp_path / "BDCatalogo.bdc")  # its folder
+    monkeypatch.setenv("HULC_CATALOGUE", str(tmp_path / "BDCatalogo.bdc"))
+    assert find_catalogue() == str(tmp_path / "BDCatalogo.bdc")
+
+
+def test_cte_weather_file(tmp_path):
+    for name in ("zonaD3.met", "zonaA3c.met", "zonaAlfa1c.met"):
+        (tmp_path / name).write_text("")
+    assert cte_weather_file(str(tmp_path), "D3", "Madrid").endswith("zonaD3.met")
+    assert cte_weather_file(str(tmp_path), "A3", "Las Palmas").endswith("zonaA3c.met")
+    assert cte_weather_file(str(tmp_path), "α1", "Santa Cruz de Tenerife").endswith("zonaAlfa1c.met")
+    with pytest.raises(FileNotFoundError, match="zonaE1.met"):
+        cte_weather_file(str(tmp_path), "E1", "Burgos")
+
+
+@needs_catalogue
+def test_materials_and_constructions():
+    project, report = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, include_geometry=False,
+                                    include_hvac=False)
+    assert report["climate_zone"] == "D3" and report["province"] == "Madrid"
+    assert report["unresolved"] == []
+    types = {c["type"] for c in project["components"]}
+    assert {"Material", "Construction", "Glazing", "Frame", "Opening_type"} <= types
+    names = {c["name"] for c in project["components"]}
+    for c in project["components"]:
+        if c["type"] == "Construction":
+            assert set(c["materials"]) <= names and len(c["materials"]) == len(c["thicknesses"])
+
+
+@needs_catalogue
+@needs_weather
+def test_building_simulates():
+    """The whole building: geometry, spaces, schedules and ideal loads in the
+    conditioned spaces; the weather of its climate zone from the CTE folder."""
+    project, report = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, weather_file=str(WEATHER))
+    met = [c for c in project["components"] if c["type"] == "File_met"]
+    assert len(met) == 1 and met[0]["file_name"].endswith("zonaD3.met")
+    count = report["geometry_components"]
+    assert count["Space"] == 8 and count["HVAC_perfect_system"] == 4
+    sim = osm.Simulation()
+    sim.console_print = False
+    pro = sim.new_project("p")
+    pro.read_dict(project)
+    assert not [m.text for m in sim.message_list() if m.level == "ERROR"]
+    assert not [m.text for m in pro.check() if m.level == "ERROR"]
+    pro.parameter("n_time_steps").value = 24 * 7
+    pro.simulate(progress=lambda i, n: None)
+    for space in pro.component_list(comp_type="Space"):
+        assert np.allclose(space.ff_matrix.sum(axis=1), 1)  # view factors close
+        T = np.asarray(space.variable("temperature").values)
+        assert np.all(np.isfinite(T)) and -10 < T.min() and T.max() < 40
+    heated = pro.component("P02_E01")
+    assert np.asarray(heated.variable("system_sensible_heat").values).sum() > 0  # January: heating
+
+
+@needs_catalogue
+def test_command_line(tmp_path, capsys):
+    out = tmp_path / "building.json"
+    assert main(["import-hulc", str(BUILDING), "-o", str(out), "-c", CATALOGUE]) == 0
+    assert out.is_file() and "components written" in capsys.readouterr().out
+    assert main(["import-hulc", str(tmp_path / "missing.ctehexml"), "-c", CATALOGUE]) == 1
+
+
+def test_shadow_difference_with_invalid_geometry():
+    """Regression: a projection that is an invalid geometry (a self-intersecting
+    'bowtie', from a polygon seen almost edge-on) made GEOS fail in the shadows
+    (example III of the Guía DB-HE); it is repaired instead."""
+    from shapely.geometry import Polygon
+    from opensimula.visual_3D.Polygon_3D import _difference
+    square = Polygon([(0, 0), (4, 0), (4, 4), (0, 4)])
+    bowtie = Polygon([(1, 1), (3, 3), (3, 1), (1, 3)])
+    assert not bowtie.is_valid
+    result = _difference(square, bowtie)
+    assert result.is_valid and 0 < result.area < square.area

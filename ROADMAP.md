@@ -32,6 +32,39 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   MZW economizer fix (#102). **Released 2026-11-30** (#103).
 - **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC.
 
+## Where things stand (2026-12-10): 0.13, HULC importer phase A
+
+- **Plan agreed 2026-12-10** (0.13 starts with HULC, before the IDF importer): phase A,
+  the TFG importer (Emilio Argüeso Camacho) in the package as `opensimula.importers.hulc`
+  (translated to English by two agents, output checked IDENTICAL to the original code with
+  four option sets: references made with the TFG code), `read_ctehexml` (defaults:
+  geometry, ideal loads, CTE schedules), `find_catalogue` (catalogue given by the user;
+  `HULC_CATALOGUE`; Windows HULC installation folders — **pending: the user will give
+  them**, `WINDOWS_CATALOGUE_FOLDERS`), `cte_weather_file` (folder of the CTE weather
+  files → zona<zone>[c].met), command `opensimula import-hulc`, docs page "Importing
+  projects", tests (test building in `test/data/hulc/`; catalogue and CTE weather in the
+  local folder `test/data/hulc/local/`, ignored by git). The ff patch of the TFG is no
+  longer needed (all rows sum 1 with the current code). Test building, annual, zonaD3:
+  heating 72.5 vs HULC 62.85 kWh/m² (1.15), cooling 27.4 vs 23.48 (1.17), as in the TFG.
+- **Phase B**: the systems of HULC (SIS_Autonomo2 → HVAC_MDX_system with the catalogue
+  curves, DHW boiler → DHW_demand + plant...). **Phase C**: the difference with HULC
+  (CRACK-AIR-CHANGE infiltration: the TFG approximated it with wind/4.47 — ask the user
+  how HULC does it; HULC hourly outputs P0X_E0X.txt needed), the five examples of the
+  Guía DB-HE, a demo notebook with the new API. Oddities noted by the translation agents
+  (not fixed): flat BDL parser does not join multi-line values; buried wall thickness
+  computed but not used (always 0.3); `_eave_azimuth` unused; HVAC on/off only from
+  HEATING-SCHEDULE; space Z ignored; RECTANGLE horizontal surfaces without polygon lack
+  ref_point/size; ventilation schedules created but not referenced.
+
+- **Optimization noted 2026-12-10 (agreed: after the merge of #105)**: the table of sunny
+  fractions (`Environment_3D._calculate_shadow_interpolation_table`, 36 azimuths × 18
+  altitudes from −85° to 85°) also computes the 8 rows with the sun below −5°, never used
+  for the direct radiation (only −5° matters, for the interpolation near the horizon):
+  skipping them would almost halve the time before the first step (example III of the
+  Guía DB-HE: ~100 s of ~7 min per year). Core change: own PR, ASHRAE 140 full check.
+  Check the "behind the polygon" fill of the table and the diffuse integral, which use
+  the whole grid.
+
 ## Where things stand (2026-11-30): 0.12.0 released
 
 - **v0.12.0 released (2026-11-30)**: PyPI, GitHub release `v0.12.0`, Zenodo version DOI
@@ -1463,33 +1496,16 @@ which are only seen in its tree.
 - Docs per version (the published site is the last one): link to the version installed,
   or accept the latest.
 
-## Future: importer of HULC projects (added 2026-11-19)
+## Importer of HULC projects (added 2026-11-19; in the package since 2026-12-10)
 
-Code by a student's TFG (final degree project) to import buildings made with HULC (the
-Spanish CTE tool, `.ctehexml` files) into OpenSimula, in `future/hulc_to_opensimula/` (not
-part of the package yet):
-
-- `hulc_to_opensimula.py`: reads the `.ctehexml` (XML header with the general and climate
-  data + a CDATA block in BDL, the LIDER / DOE-2 language) and converts materials, glazings,
-  constructions... to the dict of `Project.read_dict()` (phases 1-2).
-- `hulc_geometria.py`: geometry (phase 3): floors, spaces, walls, roofs and windows from the
-  BDL tree, local HULC coordinates to world and to OpenSimula, CTE schedules, space
-  conditions and space types.
-- `ajustes_hulc.py`: adjustments of the dict to follow HULC more closely (window U with the
-  equivalent frame conductance of each WINDOW, crack infiltration).
-- `parche_opensimula_ff.py`: a patch of `Space._create_ff_matrix` for spaces whose floor or
-  ceiling is split into several surfaces (rows of the form factor matrix not summing 1,
-  long-wave radiation lost). Written against an older version (it mentions 500 iterations
-  and no final normalisation; the current code has `_normalize_ff_rows`): **check with the
-  TFG building whether the current code still has the problem** before using the patch.
-- `Demostracion_HULC_OpenSimula_edificio_v2 .ipynb` (demo), `edificio_pmt_atecyr_sis3.ctehexml`
-  (test building), `BDCatalogo.bdc` (HULC catalogue, 630 kB: check whether it can be
-  redistributed before committing it). Related: `jupyter_test/EDIFICIO_*_HULC.ipynb` and
-  their JSON.
-
-To do when we take it up: review and translate to English (code is in Spanish), tests with
-the test building, decide its place (`opensimula.importers.hulc`? a command `opensimula
-import-hulc file.ctehexml`), credit the student, and compare the demand with HULC's.
+The TFG importer of Emilio Argüeso Camacho (Universidad de Sevilla) is now
+`opensimula.importers.hulc` (see "Where things stand (2026-12-10)" above). The original
+code (`future/hulc_to_opensimula`: hulc_to_opensimula.py, hulc_geometria.py, ajustes_hulc.py,
+parche_opensimula_ff.py, demo notebook) was removed on 2026-12-10 and stays in the git
+history. Local data for its tests and comparisons, ignored by git, in
+`test/data/hulc/local/`: the HULC catalogue `BDCatalogo.bdc` (not redistributed), the CTE
+weather files (`CTEdatosMET_20140418/`, from codigotecnico.org) and, when available, the
+HULC hourly outputs of the test building (`P0X_E0X.txt`). Related: `jupyter_test/EDIFICIO_*_HULC.ipynb`.
 
 ## Growth plan (agreed 2026-10-07)
 
