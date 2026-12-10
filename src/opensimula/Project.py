@@ -756,16 +756,31 @@ class Project(Parameter_container):
                 name for name in parameters["spaces"].value if name != "not_defined"
             ]
            
-    def geometry_dict(self):
+    def geometry_dict(self, shadow_date=None):
         """Geometry of the project as plain data, for a 3D viewer
+
+        Args:
+            shadow_date (datetime, optional): with a date, the surfaces are split
+                into their sunny and shaded parts for the sun of that date and
+                time (with the weather file of the project, as show_3D_shadows).
 
         Returns:
             dict: {"meshes": [...], "spaces": [...]}, one mesh per polygon with
-                its triangles and the component and spaces it belongs to
+                its triangles and the component and spaces it belongs to; with
+                a shadow_date also "sun": "day", "night" or "no weather"
         """
         env_3D = Environment_3D()
         self.create_3D_environment(env_3D)
-        return env_3D.geometry_dict()
+        if shadow_date is None:
+            return env_3D.geometry_dict()
+        file_met = self.parameter("simulation_file_met").component
+        if file_met is None:
+            return {**env_3D.geometry_dict(), "sun": "no weather"}
+        cosines = file_met.sun_cosines(shadow_date)
+        if len(cosines) != 3:
+            return {**env_3D.geometry_dict(), "sun": "night"}
+        env_3D.calculate_shadows(cosines)
+        return {**env_3D.geometry_dict(polygons_type="Building_shadows"), "sun": "day"}
 
     def show_3D(self):
         """Show the 3D geometry of the project (Plotly)"""

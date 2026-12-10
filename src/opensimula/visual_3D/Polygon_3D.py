@@ -353,6 +353,12 @@ class Polygon_3D():
             pol_3D = Polygon_3D(self.name+"_sunny",self.origin, self.azimuth, self.altitude, exterior_pol, holes,color=self.color,opacity=self.opacity)
         else:
             pol_3D = Polygon_3D(self.name+"_shadow",self.origin, self.azimuth, self.altitude, exterior_pol, holes, color="gray3")
+        # the parts keep where their polygon came from (a viewer selects and
+        # filters by them)
+        pol_3D.component = self.component
+        pol_3D.component_type = self.component_type
+        pol_3D.surface_type = self.surface_type
+        pol_3D.spaces = list(self.spaces)
         return pol_3D
     
     def get_angle_with_normal(self, sol_azimuth, sol_altitude):
