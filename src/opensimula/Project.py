@@ -500,7 +500,7 @@ class Project(Parameter_container):
 
         return errors
 
-    def simulate(self, progress=None):
+    def simulate(self, progress=None, shadow_progress=None):
         """Run the time simulation of the project
 
         Orders the components, runs pre_simulation() on them and then, for each of the
@@ -515,6 +515,10 @@ class Project(Parameter_container):
             progress (callable, optional): called after each time step as
                 `progress(step, n_time_steps)`, with step from 1 to n_time_steps.
                 Defaults to None.
+            shadow_progress (callable, optional): called while the shadows are
+                calculated before the time steps (with shadow_calculation other
+                than "NO"), after each sun position, as `shadow_progress(done,
+                total)`. Defaults to None.
         """
         n = self.parameter("n_time_steps").value
         date = dt.datetime.strptime(
@@ -556,7 +560,7 @@ class Project(Parameter_container):
         if self.parameter("shadow_calculation").value != "NO":
             self.create_3D_environment(self.env_3D)
             self._sim_.message(Message("Calculating solar direct shadows ...", "CONSOLE"))
-            self.env_3D.calculate_solar_tables()
+            self.env_3D.calculate_solar_tables(progress=shadow_progress)
         self._pre_simulation_(n, delta_t)
         self._sim_df = pd.DataFrame({"dates": self.dates()})
         self._sim_df["n_iterations"] = 0

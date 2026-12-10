@@ -374,18 +374,36 @@ def _(
         _start = time.perf_counter()
         # a hundred updates at most: each one is a message to the browser
         _every = max(1, _n // 100)
+        _shadows = _project.parameter("shadow_calculation").value != "NO" and any(
+            c.parameter("type").value in ("Building_surface", "Solar_surface", "Opening")
+            for c in _project.component_list())
+        # the shadows of the sun are calculated first, before the time steps: their
+        # own bar, so that the app does not look stopped (minutes in a large building)
         with mo.status.progress_bar(
+            total=100,
+            title="Calculating the shadows of the sun",
+            subtitle="before the time steps",
+            remove_on_exit=True,
+            disabled=not _shadows,
+        ) as _shadow_bar, mo.status.progress_bar(
             total=_n,
             title=f"Simulating {_project.parameter('name').value}",
             subtitle=f"{_n} time steps",
             remove_on_exit=True,
         ) as _bar:
 
+            def _shadow_progress(done, total):
+                if not _shadows:
+                    return
+                _percent = int(100 * done / total)
+                if _percent > _shadow_bar.current:
+                    _shadow_bar.update(increment=_percent - _shadow_bar.current)
+
             def _progress(step, n):
                 if step % _every == 0 or step == n:
                     _bar.update(increment=step - _bar.current)
 
-            _project.simulate(progress=_progress)
+            _project.simulate(progress=_progress, shadow_progress=_shadow_progress)
         _elapsed = time.perf_counter() - _start
         # same viewer, same variables and settings: the new values are drawn
         results_widget.refresh()

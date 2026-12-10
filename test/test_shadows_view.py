@@ -52,3 +52,12 @@ def test_editor_widget_shadow_date(case_610):
     assert "sun" not in widget.geometry
     widget.shadow_date = "not a date"  # ignored: no shadows
     assert "sun" not in widget.geometry
+
+
+def test_progress_of_the_shadows(case_610):
+    """simulate() tells the progress of the shadows calculated before the time steps."""
+    calls = []
+    case_610.parameter("n_time_steps").value = 2
+    case_610.simulate(progress=lambda i, n: None, shadow_progress=lambda done, total: calls.append((done, total)))
+    assert len(calls) == 36 * 18 and calls[-1] == (648, 648)
+    assert [done for done, _ in calls] == list(range(1, 649))
