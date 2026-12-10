@@ -141,8 +141,8 @@ def _(mo, osm, pathlib):
     )
     hulc_zone = mo.ui.checkbox(
         value=True,
-        label="Use the climate zone of the project: the file of its zone in the folder of the "
-        "file chosen (the CTE weather files: zonaD3.met...)",
+        label="Use the weather file of the climate zone of the project (zonaD3.met...), "
+        "from the folder of the file chosen",
     )
     import_button = mo.ui.run_button(label="Import")
     mo.vstack([
@@ -177,6 +177,36 @@ def _(browser, mo, new_button, open_button, open_project, set_session):
             mo.output.replace(mo.callout("Choose a project file first.", kind="warn"))
     elif new_button.value:
         set_session(open_project(None))
+    return
+
+
+@app.cell(hide_code=True)
+def _(hulc_browser, hulc_weather, hulc_zone, mo, pathlib):
+    # what Import will use as weather, as soon as the files are chosen
+    from opensimula.importers.hulc.ctehexml import extract_general_data, read_file
+    from opensimula.importers.hulc.importer import cte_weather_file
+
+    _lines = []
+    if hulc_browser.value:
+        try:
+            _data = extract_general_data(read_file(str(hulc_browser.path(0))))
+            _zone, _province = _data.get("zonaClimatica", "?"), _data.get("provincia", "?")
+            _lines.append(f"Climate zone of the project: **{_zone}** ({_province}).")
+        except Exception as _error:  # not a HULC file
+            _zone = _province = None
+            _lines.append(f"Could not read the HULC file: {_error}")
+        if hulc_weather.value:
+            _chosen = pathlib.Path(hulc_weather.path(0))
+            if hulc_zone.value and _zone:
+                try:
+                    _lines.append(f"Weather file: `{cte_weather_file(str(_chosen.parent), _zone, _province)}`")
+                except FileNotFoundError as _error:
+                    _lines.append(f"**No weather file for the zone:** {_error}")
+            else:
+                _lines.append(f"Weather file: `{_chosen}`")
+        else:
+            _lines.append("No weather file chosen yet (the project could not be simulated).")
+    mo.md("<small>" + "<br>".join(_lines) + "</small>") if _lines else mo.md("")
     return
 
 
