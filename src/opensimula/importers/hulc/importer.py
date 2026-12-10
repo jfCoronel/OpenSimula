@@ -13,6 +13,8 @@ import sys
 from collections import Counter
 
 from . import geometry as geo
+from opensimula.cte import mains_temperatures, province_capital
+
 from .systems import convert_systems
 from .ctehexml import (
     read_file,
@@ -581,7 +583,15 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             # system of each zone, and replace it
             zone_controls = {c["spaces"]: c for c in geometry_components
                              if c.get("type") == "HVAC_perfect_system"}
-            converted = convert_systems(xml_text, zone_controls)
+            # mains water: HULC uses hourly values; for now the monthly ones of the
+            # DB-HE (Anejo G) for the province, corrected with the altitude
+            capital = province_capital(general_data.get("provincia", ""))
+            altitude = _num(general_data.get("altitud")) if general_data.get("altitud") else None
+            mains = mains_temperatures(capital, altitude) if capital else None
+            converted = convert_systems(xml_text, zone_controls, mains)
+            if capital is None:
+                converted["warnings"].append(
+                    f"province {general_data.get('provincia')!r} not in Anejo G: mains water TRed (annual)")
             # conditioned spaces without any system in HULC: in residential
             # buildings the substitution system of the reference (their demand is
             # compared with tabulated values computed with the whole dwelling
@@ -591,13 +601,30 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             without = sorted(z for z in zone_controls
                              if z not in converted["served"] and z not in converted["pending"])
             remove = set(converted["served"]) | (set() if residential else set(without))
-            geometry_components = [
-                c for c in geometry_components
-                if not (c.get("type") == "HVAC_perfect_system" and c["spaces"] in remove)
-            ] + converted["components"]
+            # zones with real systems for one service only (e.g. radiators): in
+            # residential buildings the substitution system gives the other one
+            partial = {}
+            if residential:
+                for zone, services in converted["services"].items():
+                    missing = {"HEATING", "COOLING"} - set(services)
+                    if zone in zone_controls and missing:
+                        partial[zone] = missing
+            kept = []
+            for c in geometry_components:
+                if c.get("type") == "HVAC_perfect_system" and c["spaces"] in remove:
+                    if c["spaces"] not in partial:
+                        continue
+                    c = dict(c)
+                    if "HEATING" not in partial[c["spaces"]]:
+                        c["heating_setpoint"] = "-100"
+                    if "COOLING" not in partial[c["spaces"]]:
+                        c["cooling_setpoint"] = "100"
+                kept.append(c)
+            geometry_components = kept + converted["components"]
             system_report = {
                 "residential": residential,
                 "served": converted["served"],
+                "substitution": {z: sorted(m) for z, m in partial.items()},
                 "pending": sorted(z for z in converted["pending"] if z in zone_controls),
                 "without_system": without,
                 "skipped": converted["skipped"],

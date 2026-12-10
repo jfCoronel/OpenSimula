@@ -442,12 +442,14 @@ Water from the plant hotter than the use temperature is mixed by the user with m
 - **mains_monthly_temperatures** [_float_list_, unit = "°C", default = Sevilla, DB-HE Anejo G]: Mains water temperature of each month: [11, 11, 13, 14, 16, 19, 21, 21, 20, 16, 13, 11].
 - **mains_temperature** [_math_exp_, unit = "°C", default = "T_month"]: Mains water temperature; `T_month` is the value of the month from the previous parameter.
 - **distribution_losses** [_float_, unit = "frac", default = 0]: Losses of the distribution network without recirculation, as a fraction of the demand.
+- **solar_fraction** [_math_exp_, unit = "frac", default = "0"]: Part of the demand met by a solar system that is not simulated (e.g. the solar contribution of a project of the CTE, which can change with the month: `"[0.33, 0.5, 0.69, 0.89, 1, 1, 1, 1, 1, 0.73, 0.38, 0.28][month - 1]"`); besides the `input_variables`, the expression can use `month` (1-12). That part does not reach the preheat system nor the water system; it is reported as SOLAR_THERMAL energy for DHW (`Energy_indicators`) and is renewable in the HE4 of `CTE_compliance`.
 
 #### Variables
 
 - **volume_flow** (l/h), **T_use** (°C): Hot water used and its temperature.
 - **T_mains** (°C), **T_supply** (°C): Mains water temperature and supply temperature of the plant or circuit.
 - **T_preheat** (°C), **Q_preheat** (W): Temperature of the preheat system and heat it gives (mains temperature and 0 without one).
+- **Q_solar** (W): Part of the demand met by the `solar_fraction` (included in `Q_supplied`).
 - **water_flow** (dm³/s): Water taken from the plant, at its supply temperature.
 - **Q_demand** (W): Heat of the demand, with the distribution losses.
 - **Q_supplied** (W), **Q_unmet** (W): Heat given by the plant and heat not met.

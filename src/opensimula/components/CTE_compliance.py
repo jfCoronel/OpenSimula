@@ -181,6 +181,14 @@ class CTE_compliance(Component):
             rows[g.parameter("name").value] = (Q_dhw, ren, how)
             demand += Q_dhw
             renewable += ren
+        for c in self.project().component_list():
+            if c.parameter("type").value != "DHW_demand":
+                continue
+            Q_solar = float(np.sum(c.variable("Q_solar").values)) * dt_h / 1000
+            if Q_solar > 0:  # solar fraction of the demand, not simulated
+                rows[f"{c.parameter('name').value} (solar fraction)"] = (Q_solar, Q_solar, "solar thermal")
+                demand += Q_solar
+                renewable += Q_solar
         unmet = sum(float(np.sum(c.variable("Q_unmet").values)) * dt_h / 1000
                     for c in self.project().component_list()
                     if c.parameter("type").value == "DHW_demand")

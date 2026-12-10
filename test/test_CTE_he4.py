@@ -13,6 +13,7 @@ from opensimula.cte import (  # noqa: E402
     dhw_reference_demand,
     he4_minimum_share,
     mains_temperatures,
+    province_capital,
 )
 
 
@@ -38,6 +39,9 @@ def test_anejo_f_and_g():
     # Granada (683 m) at 1000 m: 0.0066 K/m from October to March, 0.0033 from April
     T = mains_temperatures("Granada", 1000)
     assert T[0] == pytest.approx(8 - 0.0066 * 317) and T[6] == pytest.approx(20 - 0.0033 * 317)
+    assert province_capital("Coruña, A") == "A Coruña" and province_capital("Jaén") == "Jaén"
+    assert province_capital("Illes Balears") == "Palma de Mallorca"
+    assert province_capital("Bizkaia") == "Bilbao/Bilbo" and province_capital("Atlantis") is None
     assert he4_minimum_share(100) == 0 and he4_minimum_share(101) == 0.6
     assert he4_minimum_share(5000) == 0.7
 
@@ -113,3 +117,37 @@ def test_he4_applies_above_100_litres_a_day():
     assert any("HE4 does not apply" in n for n in r.notes)
     pro = solar.simulate(with_cte(solar.solar_dhw(), dhw_daily_demand=6000), days=7)
     assert pro.component("cte").report().summary["dhw_minimum_share"] == 0.7
+
+
+def test_solar_fraction_of_the_demand():
+    """solar_fraction: part of the demand met by a solar system not simulated (e.g. the
+    monthly solar contribution of a HULC project): it does not reach the plant and is
+    renewable solar thermal energy."""
+    def gas_only(fraction):
+        data = solar.solar_dhw()
+        for c in data["components"]:
+            if c["type"] == "DHW_demand":
+                del c["preheat_system"]
+                c["solar_fraction"] = fraction
+        data["components"] = [c for c in data["components"]
+                              if c["name"] not in ("collector", "solar_pump", "solar_gen",
+                                                   "solar_tank", "solar_plant")]
+        return solar.simulate(with_cte(data), days=59)  # January and February
+
+    base, half = gas_only("0"), gas_only("[0.5, 0.25][month - 1]")
+    dhw = [c for c in half.component_list() if c.parameter("type").value == "DHW_demand"][0]
+    name = dhw.parameter("name").value
+    demand = solar.values(half, name, "Q_demand")
+    Q_solar = solar.values(half, name, "Q_solar")
+    january = np.arange(len(demand)) < 31 * 24
+    assert np.allclose(Q_solar[january], 0.5 * demand[january])
+    assert np.allclose(Q_solar[~january], 0.25 * demand[~january])
+    assert np.allclose(solar.values(half, name, "Q_unmet"), solar.values(base, name, "Q_unmet"))
+    # the boiler gives less heat (the solar part and the tank losses do not change)
+    boiler = solar.values(half, "boiler_gen", "Q").sum()
+    assert boiler < solar.values(base, "boiler_gen", "Q").sum() - 0.9 * Q_solar.sum()
+    s = half.component("cte").report().summary
+    assert s["dhw_renewable"] == pytest.approx(Q_solar.sum() / 1000)
+    assert s["dhw_demand"] == pytest.approx((Q_solar.sum() + boiler) / 1000)
+    uses = dhw.get_energy_use()
+    assert uses[0].carrier == "SOLAR_THERMAL" and uses[0].service == "DHW"

@@ -11,6 +11,11 @@ components of OpenSimula. Converted for now:
   MDX_indoor_unit.
 - ``SIS_ClimatizacionUnizona`` (an ``EQ_ED_AireAire_BDC`` in one zone) -> HVAC_DX_system
   with DX_unit.
+- ``SIS_Acs`` and ``SIS_Mixto`` (boilers ``EQ_Caldera`` and air-to-water heat pumps
+  ``EQ_ED_AireAgua_BDC``, a tank ``EQ_Acumulador_AC``, hot water terminal units
+  ``UT_AguaCaliente`` and DHW demands ``DemandaACS``) -> HVAC_water_system with its
+  HVAC_water_generator (Boiler, Chiller_heat_pump) and Water_tank, an HVAC_water_circuit
+  for the radiators (HVAC_radiator_system, Radiator) and DHW_demand.
 
 The setpoints and the operation of each zone are those of the ideal system the importer
 gives it (the system conditions of HULC), so the real systems keep the same control.
@@ -18,6 +23,8 @@ gives it (the system conditions of HULC), so the real systems keep the same cont
 
 import re
 import xml.etree.ElementTree as ET
+
+from opensimula.cte import dhw_profile_schedules
 
 # Independent variables of the HULC curves -> variables of the expressions of OpenSimula
 CURVE_VARIABLES = {
@@ -28,7 +35,22 @@ CURVE_VARIABLES = {
     "Temperatura seca interior": "T_idb",
     "Temperatura humeda interior": "T_iwb",
     "Temperatura humeda entrada": "T_iwb",
+    "Temperatura impulsion": "T_wo",
+    "Temperatura de impulsion": "T_wo",
 }
+# Fuels of HULC (tipoEnergia, without accents, lower case) -> Boiler.fuel
+FUELS = {
+    "gas natural": "NATURAL_GAS",
+    "electricidad": "ELECTRICITY",
+    "gasoleo": "DIESEL",
+    "gasoleo-c": "DIESEL",
+    "glp": "LPG",
+    "biomasa": "BIOMASS",
+    "biomasa densificada (pelets)": "BIOMASS",
+    "biomasa no densificada": "BIOMASS",
+}
+WATER_CP = 4186  # J/(kg·K), for the nominal water flows
+DHW_PROFILE = "dhw_profile_residential"
 # The expressions clip their variables themselves (to the limits of each curve): the
 # global limits of the equipment are left wide.
 WIDE_MAX = 200.0
@@ -79,12 +101,14 @@ def parse_curves(xml_text):
     return curves
 
 
-def curve_expression(curve):
+def curve_expression(curve, rename=None):
     """Expression of OpenSimula of a HULC curve: its polynomial with each variable
     clipped to the limits of the curve.
 
     Args:
         curve (dict): a curve of `parse_curves`.
+        rename (dict, optional): other names for the variables of the equipment, e.g.
+            {"T_owb": "T_wbci"}.
 
     Returns:
         str: the expression, e.g. "(0.8 + 0.01*T_iwb ...)".
@@ -96,7 +120,9 @@ def curve_expression(curve):
     for variable, low, high in zip(curve["variables"], curve["min"], curve["max"]):
         if variable not in CURVE_VARIABLES:
             raise ValueError(f"variable of a HULC curve not known: {variable}")
-        names.append(f"min(max({CURVE_VARIABLES[variable]}, {low:g}), {high:g})")
+        name = CURVE_VARIABLES[variable]
+        name = (rename or {}).get(name, name)
+        names.append(f"min(max({name}, {low:g}), {high:g})")
     terms = []
     for coefficient, exponents in zip(curve["coefficients"], curve["exponents"]):
         if coefficient == 0:
@@ -114,22 +140,66 @@ def curve_expression(curve):
 class _Converter:
     """Systems of one file, with its curves and the ideal control of each zone."""
 
-    def __init__(self, xml_text, zone_controls):
+    def __init__(self, xml_text, zone_controls, mains_monthly=None):
         self.curves = parse_curves(xml_text)
+        self.mains_monthly = mains_monthly
         self.zone_controls = zone_controls
         self.components = []
         self.served = {}  # zone -> system name
+        self.services = {}  # zone -> {"HEATING", "COOLING"} given by its systems
+        self.names = set()
+        self.original = {}  # unique name -> name in HULC
+        self.dhw_profile = False  # the schedules of the DHW profile are needed
         self.skipped = []  # (system, type, reason)
         self.warnings = []
 
-    def curve(self, element, tag, default="1"):
+    def curve(self, element, tag, default="1", rename=None):
         name = _text(element, tag)
         if not name:
             return default
         if name not in self.curves:
             self.warnings.append(f"curve {name} not found: 1 is used")
             return default
-        return curve_expression(self.curves[name])
+        return curve_expression(self.curves[name], rename)
+
+    def is_one(self, element, tag):
+        """True if the curve is missing or constant 1 (e.g. the "-unidad" curves)."""
+        name = _text(element, tag)
+        curve = self.curves.get(name) if name else None
+        if curve is None:
+            return True
+        terms = [(c, e) for c, e in zip(curve["coefficients"], curve["exponents"]) if c != 0]
+        return len(terms) == 1 and abs(terms[0][0] - 1) < 1e-9 and not any(terms[0][1])
+
+    def unique(self, name):
+        """A name not used yet by the systems (HULC repeats e.g. "SIS")."""
+        candidate, n = name, 2
+        while candidate in self.names:
+            candidate, n = f"{name}_{n}", n + 1
+        self.names.add(candidate)
+        self.original[candidate] = name
+        return candidate
+
+    def child(self, system_name, element):
+        """Name of an equipment or unit of a system: HULC often starts it with the name
+        of the system already (e.g. "SIS_EQ1"); with the system renamed, the new one."""
+        own = element.get("nombre") or element.tag
+        hulc = self.original.get(system_name, system_name)
+        if own.startswith(hulc + "_"):
+            return system_name + own[len(hulc):]
+        return f"{system_name}_{own}"
+
+    def mains(self, demand):
+        """Mains water: monthly values of the DB-HE (Anejo G) for the province and
+        altitude of the project, as HULC does hourly; TRed (annual) if not known."""
+        if self.mains_monthly:
+            return {"mains_monthly_temperatures": [round(t, 2) for t in self.mains_monthly],
+                    "mains_temperature": "T_month"}
+        return {"mains_temperature": f"{_float(demand, 'TRed', 15.0):g}"}
+
+    def serve(self, zone, system, *services):
+        self.served[zone] = system
+        self.services.setdefault(zone, set()).update(services)
 
     def control(self, zone):
         """Setpoints and operation of a zone, from its ideal system."""
@@ -155,7 +225,9 @@ class _Converter:
             self.skipped.append((name, system.tag, "no outdoor unit or no indoor units"))
             return
         self.multiplier(system)
-        outdoor_name = f"{name}_{outdoor.get('nombre')}"
+        name = self.unique(name)
+        services = _services(outdoor, "capTotRefNom", "capCalNom")
+        outdoor_name = self.child(name, outdoor)
         self.components.append({
             "type": "MDX_outdoor_unit",
             "name": outdoor_name,
@@ -180,7 +252,7 @@ class _Converter:
         for unit in units:
             zone = _text(unit, "zona", "")
             n = _float(unit, "multiplicador", 1.0)
-            unit_name = f"{name}_{unit.get('nombre')}"
+            unit_name = self.child(name, unit)
             self.components.append({
                 "type": "MDX_indoor_unit",
                 "name": unit_name,
@@ -199,7 +271,7 @@ class _Converter:
             heating.append(heat)
             cooling.append(cool)
             on_off.append(on)
-            self.served[zone] = name
+            self.serve(zone, name, *services)
         recovery = (_text(system, "recuperacionCalor", "No") or "No").upper().startswith("S")
         self.components.append({
             "type": "HVAC_MDX_system",
@@ -225,7 +297,8 @@ class _Converter:
         if equipment is None or not zone:
             self.skipped.append((name, system.tag, "no air-to-air equipment or no zone"))
             return
-        unit_name = f"{name}_{equipment.get('nombre')}"
+        name = self.unique(name)
+        unit_name = self.child(name, equipment)
         air_flow = _float(equipment, "vImpulsionNom") / 3600
         self.components.append({
             "type": "DX_unit",
@@ -264,7 +337,193 @@ class _Converter:
             "cooling_setpoint": cooling,
             "system_on_off": on_off,
         })
-        self.served[zone] = name
+        self.serve(zone, name, *_services(equipment, "capTotRefNom", "capCalNom"))
+    # ______________ SIS_Acs, SIS_Mixto: water plant, radiators, DHW ______________
+
+    def boiler(self, equipment, name):
+        fuel_text = _text(equipment, "tipoEnergia", "").lower()
+        fuel_text = (fuel_text.replace("á", "a").replace("é", "e").replace("í", "i")
+                     .replace("ó", "o").replace("ú", "u"))
+        fuel = FUELS.get(fuel_text)
+        if fuel is None:
+            return None, f"fuel {_text(equipment, 'tipoEnergia')!r} not known"
+        capacity = 1000 * _float(equipment, "capNom")
+        if not self.is_one(equipment, "cap_T"):
+            self.warnings.append(f"{name}: curve cap_T of the boiler not applied")
+        # efficiency: nominal x supply temperature x part load, of the power (modulating
+        # burners) and of the time (on/off): one of the two is usually 1
+        efficiency = "*".join(self.curve(equipment, tag)
+                              for tag in ("ren_T", "ren_FCP_Potencia", "ren_FCP_Tiempo")
+                              if not self.is_one(equipment, tag)) or "1"
+        return {
+            "type": "Boiler",
+            "name": name,
+            "description": f"HULC {equipment.get('nombre')}",
+            "fuel": fuel,
+            "nominal_heating_capacity": capacity,
+            "nominal_efficiency": _float(equipment, "renNom", 0.9),
+            "nominal_water_flow": capacity / (WATER_CP * 10),
+            "max_supply_temperature": 100,
+            "efficiency_expression": efficiency,
+            "expression_max_values": [WIDE_MAX, WIDE_MAX, 10, 1],
+            "expression_min_values": [WIDE_MIN, WIDE_MIN, 0, 0],
+        }, None
+
+    def heat_pump(self, equipment, name):
+        """Air-to-water heat pump (heating): capacity and power with the supply water
+        and outdoor wet bulb temperatures, power with the part load."""
+        rename = {"T_owb": "T_wbci", "T_odb": "T_ci"}
+        capacity = 1000 * _float(equipment, "capNom")
+        return {
+            "type": "Chiller_heat_pump",
+            "name": name,
+            "description": f"HULC {equipment.get('nombre')} ({_text(equipment, 'nombre_usuario', '')})",
+            "chiller_type": "HEAT_PUMP",
+            "nominal_water_flow": capacity / (WATER_CP * 5),
+            "nominal_heating_capacity": capacity,
+            "nominal_heating_power": 1000 * _float(equipment, "conNom"),
+            "heating_capacity_expression": self.curve(equipment, "cap_T", rename=rename),
+            # power at full load (con_T) times its fraction at part load (con_FCP)
+            "heating_power_expression": (f"{self.curve(equipment, 'con_T', rename=rename)}"
+                                         f"*{self.curve(equipment, 'con_FCP', 'F_load')}"),
+            "expression_max_values": [WIDE_MAX] * 3 + [10, 1],
+            "expression_min_values": [WIDE_MIN] * 3 + [0, 0],
+        }, None
+
+    def water(self, system):
+        """SIS_Acs and SIS_Mixto: a plant with its generators and tank (the tank is the
+        water of the plant: its thermostat starts at the low setpoint and stops at the
+        high one), the DHW demands on the plant and the radiators of the zones on a
+        circuit with a mixing valve at the heating supply temperature."""
+        name = system.get("nombre")
+        equipment, tanks, unknown = [], [], []
+        for element in system.findall("equipos/*"):
+            if element.tag in ("EQ_Caldera", "EQ_ED_AireAgua_BDC"):
+                equipment.append(element)
+            elif element.tag == "EQ_Acumulador_AC":
+                tanks.append(element)
+            else:
+                unknown.append(element.tag)
+        units = system.findall("unidades_terminales/*")
+        unknown += [u.tag for u in units if u.tag != "UT_AguaCaliente"]
+        if unknown:
+            self.skipped.append((name, system.tag, "equipment not converted yet: "
+                                 + ", ".join(sorted(set(unknown)))))
+            return
+        if len(tanks) > 1:
+            self.skipped.append((name, system.tag, "more than one tank"))
+            return
+        if not equipment:
+            self.skipped.append((name, system.tag, "no boiler or heat pump"))
+            return
+        name = self.unique(name)
+        # multiplier: that number of equal systems (generators, tanks and demands); the
+        # terminal units keep their own multiplier
+        m = _float(system, "multiplicador", 1.0)
+        if m != round(m) or m < 1:
+            self.warnings.append(f"{name}: multiplier {m:g} not applied")
+            m = 1
+        m = int(m)
+        if m > 1 and units:
+            self.warnings.append(f"{name}: multiplier {m} applied to the generators, the tank and "
+                                 "the DHW demands, not to the terminal units")
+        components, generators = [], []
+        for element in equipment:
+            eq_name = self.child(name, element)
+            convert = self.boiler if element.tag == "EQ_Caldera" else self.heat_pump
+            component, problem = convert(element, eq_name)
+            if problem:
+                self.skipped.append((name, system.tag, problem))
+                return
+            components.append(component)
+            generators.append(f"{eq_name}_generator")
+            components.append({"type": "HVAC_water_generator", "name": generators[-1],
+                               "equipment": eq_name, "number_of_units": m})
+        heating_T = _float(system, "tImpulsionCal", 50.0)
+        dhw_T = _float(system, "tImpulsionACS", _float(system, "tImpulsion", 60.0))
+        demands = system.findall("demandas/DemandaACS")
+        plant = {"type": "HVAC_water_system", "name": name,
+                 "description": f"HULC {system.tag} {_text(system, 'nombre_usuario', '')}",
+                 "generators": generators, "system_on_off": "1"}
+        if tanks:
+            tank = tanks[0]
+            high, low = _float(tank, "tConsignaAlta", 60.0), _float(tank, "tConsignaBaja", 55.0)
+            components.append({
+                "type": "Water_tank",
+                "name": self.child(name, tank),
+                "volume": m * _float(tank, "Volumen", 150.0),
+                "UA": m * _float(tank, "UA", 1.5),
+                "dead_band": max(high - low, 0),
+                "ambient_temperature": f"{_float(tank, 'temperaturaAmbiente', 20.0):g}",
+            })
+            plant.update({"tank": components[-1]["name"], "heating_water_setpoint": f"{high:g}",
+                          "initial_water_temp": high})
+        else:
+            setpoint = max(([dhw_T] if demands else []) + ([heating_T] if units else []) or [60])
+            plant.update({"heating_water_setpoint": f"{setpoint:g}", "initial_water_temp": setpoint,
+                          "total_water_volume": 50, "dhw_priority": bool(demands)})
+        components.insert(0, plant)
+        if units:
+            circuit = f"{name}_heating"
+            # HULC has no pumps: one without power, with the flow of the radiators
+            capacity = sum(1000 * _float(u, "capNom") * _float(u, "multiplicador", 1.0) for u in units)
+            components.append({"type": "Pump", "name": f"{circuit}_pump",
+                               "nominal_water_flow": capacity / (WATER_CP * 10),
+                               "nominal_pressure": 0, "nominal_power": 0})
+            components.append({"type": "HVAC_water_circuit", "name": circuit, "water_system": name,
+                               "pumps": [f"{circuit}_pump"], "pump_operation": "ON_LOAD",
+                               "heating_supply_setpoint": f"{heating_T:g}"})
+            for unit in units:
+                zone = _text(unit, "zona", "")
+                inputs, heating, _, on_off = self.control(zone)
+                radiator = self.child(name, unit)
+                # HULC: the maximum capacity of the unit, whatever the water temperature;
+                # here a radiator with that output at the supply temperature of the circuit
+                components.append({
+                    "type": "Radiator",
+                    "name": radiator,
+                    "nominal_heat_output": 1000 * _float(unit, "capNom") * _float(unit, "multiplicador", 1.0),
+                    "nominal_conditions": [heating_T, heating_T - 10, 20],
+                    "radiant_fraction": 0,
+                })
+                components.append({
+                    "type": "HVAC_radiator_system",
+                    "name": f"{radiator}_system",
+                    "space": zone,
+                    "radiator": radiator,
+                    "water_system": circuit,
+                    "input_variables": inputs,
+                    "heating_setpoint": heating,
+                    "system_on_off": on_off,
+                })
+                self.serve(zone, name, "HEATING")
+        for demand in demands:
+            months = [_float(system, f"porcentajeES_{m:02d}", -1) for m in range(1, 13)]
+            if min(months) < 0:
+                months = [_float(system, "porcentajeES", 0.0)] * 12
+            if len(set(months)) == 1:
+                solar = f"{months[0] / 100:g}"
+            else:
+                solar = "[" + ", ".join(f"{m / 100:g}" for m in months) + "][month - 1]"
+            components.append({
+                "type": "DHW_demand",
+                "name": self.child(name, demand),
+                "water_system": name,
+                "input_variables": [f"f = {DHW_PROFILE}.values"],
+                "volume_flow": f"{m * _float(demand, 'conACSDiario'):g} * f",
+                "use_temperature": f"{_float(demand, 'TUso', 60.0):g}",
+                **self.mains(demand),
+                "solar_fraction": solar,
+            })
+            self.dhw_profile = True
+        self.components += components
+
+
+
+def _services(equipment, cooling_tag, heating_tag):
+    """Services of an equipment: those with a nominal capacity."""
+    return [service for service, tag in (("COOLING", cooling_tag), ("HEATING", heating_tag))
+            if _float(equipment, tag) > 0]
 
 
 def _zones(system):
@@ -281,10 +540,12 @@ CONVERTERS = {
     "SIS_Autonomo": _Converter.autonomo,
     "SIS_Autonomo2": _Converter.autonomo,
     "SIS_ClimatizacionUnizona": _Converter.unizona,
+    "SIS_Acs": _Converter.water,
+    "SIS_Mixto": _Converter.water,
 }
 
 
-def convert_systems(xml_text, zone_controls):
+def convert_systems(xml_text, zone_controls, mains_monthly=None):
     """OpenSimula components of the systems of a HULC file that can be converted.
 
     Args:
@@ -292,38 +553,54 @@ def convert_systems(xml_text, zone_controls):
         zone_controls (dict): {zone: ideal system dict} with the setpoints and the
             operation of each conditioned zone (input_variables, heating_setpoint,
             cooling_setpoint, system_on_off).
+        mains_monthly (list, optional): mains water temperature of each month (°C) for
+            the DHW demands; None: the annual value of each demand (TRed).
 
     Returns:
         dict: "components" (list of component dicts), "served" ({zone: system}),
-            "pending" (zones served by systems not converted), "skipped" (list of
-            (system, type, reason) not converted) and "warnings".
+            "services" ({zone: services given by its systems, "HEATING" and/or
+            "COOLING"}), "pending" (zones served by systems not converted),
+            "skipped" (list of (system, type, reason) not converted) and "warnings".
     """
-    converter = _Converter(xml_text, zone_controls)
     match = re.search(r"<Sistemas>.*?</Sistemas>", xml_text, re.S)
     systems = list(ET.fromstring(match.group(0))) if match else []
     # a zone gets real systems only if all the systems that serve it can be
     # converted (e.g. radiators of a boiler for heating and split units for
-    # cooling): otherwise it keeps its ideal system
+    # cooling): otherwise it keeps its ideal system. A system its converter cannot
+    # convert (e.g. an unknown fuel) blocks its zones too: then convert again.
     not_converted = {}
     for system in systems:
         if system.tag not in CONVERTERS:
             for zone in _zones(system):
                 not_converted.setdefault(zone, system.get("nombre"))
-    pending = set(not_converted)
-    for system in systems:
-        convert = CONVERTERS.get(system.tag)
-        if convert is None:
-            converter.skipped.append((system.get("nombre"), system.tag, "not converted yet"))
-            continue
-        blocked = sorted(z for z in _zones(system) if z in not_converted)
-        if blocked:
-            converter.skipped.append((
-                system.get("nombre"), system.tag,
-                "its zones " + ", ".join(blocked) + " are also served by systems not converted yet ("
-                + ", ".join(sorted({not_converted[z] for z in blocked})) + ")"))
-            pending |= _zones(system)
-            continue
-        convert(converter, system)
-    return {"components": converter.components, "served": converter.served,
+    while True:
+        converter = _Converter(xml_text, zone_controls, mains_monthly)
+        pending = set(not_converted)
+        failed = {}
+        for system in systems:
+            convert = CONVERTERS.get(system.tag)
+            if convert is None:
+                converter.skipped.append((system.get("nombre"), system.tag, "not converted yet"))
+                continue
+            blocked = sorted(z for z in _zones(system) if z in not_converted)
+            if blocked:
+                converter.skipped.append((
+                    system.get("nombre"), system.tag,
+                    "its zones " + ", ".join(blocked) + " are also served by systems not converted ("
+                    + ", ".join(sorted({not_converted[z] for z in blocked})) + ")"))
+                pending |= _zones(system)
+                continue
+            n_skipped = len(converter.skipped)
+            convert(converter, system)
+            if len(converter.skipped) > n_skipped:
+                failed.update({z: system.get("nombre") for z in _zones(system)})
+        if not failed:
+            break
+        not_converted.update(failed)
+    components = converter.components
+    if converter.dhw_profile:
+        components = dhw_profile_schedules(DHW_PROFILE) + components
+    return {"components": components, "served": converter.served,
+            "services": {z: sorted(v) for z, v in converter.services.items()},
             "pending": sorted(pending - set(converter.served)),
             "skipped": converter.skipped, "warnings": converter.warnings}

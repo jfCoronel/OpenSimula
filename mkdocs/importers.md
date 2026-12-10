@@ -80,18 +80,40 @@ catalogue, as expressions with their variables clipped to the limits of the curv
 |---|---|
 | `SIS_Autonomo`, `SIS_Autonomo2` (multisplit: outdoor unit and indoor units) | `HVAC_MDX_system`, `MDX_outdoor_unit`, one `MDX_indoor_unit` per zone; `HEAT_RECOVERY` mode if the system recovers heat |
 | `SIS_ClimatizacionUnizona` (air-to-air unit of one zone) | `HVAC_DX_system` and `DX_unit` |
+| `SIS_Acs` (domestic hot water) and `SIS_Mixto` (heating and domestic hot water) | `HVAC_water_system` with an `HVAC_water_generator` for each `Boiler` (`EQ_Caldera`) or `Chiller_heat_pump` (`EQ_ED_AireAgua_BDC`) and the `Water_tank` (`EQ_Acumulador_AC`); `DHW_demand` for each `DemandaACS`; for the terminal units `UT_AguaCaliente`, an `HVAC_water_circuit` and one `HVAC_radiator_system` with its `Radiator` per zone |
 
-The setpoints and the operation of each zone are those of its ideal loads system (the
-conditions of the space in HULC). Not converted yet: water systems (`SIS_Mixto`,
-`SIS_Acs`: boilers, heat pumps, radiators, tanks, domestic hot water) and ducted units
-(`SIS_Conductos`, `SIS_Conductos2`). A system is converted only if all the systems that
-serve its zones can be converted; otherwise those zones keep their ideal loads system and
-`report["systems"]` lists them (`pending`) and the systems left out with the reason
-(`skipped`).
+Details of the water systems:
+
+- The tank is the water of the plant: its thermostat starts the generators at the low
+  setpoint (`tConsignaBaja`) and stops them at the high one (`tConsignaAlta`): plant
+  setpoint the high one, `dead_band` their difference. Without a tank the plant gives
+  water at the supply temperature of the system, with priority to the DHW.
+- Boilers: nominal efficiency times the curves of supply temperature and part load (of the
+  power and of the time). Heat pumps: capacity and power with the supply water and outdoor
+  wet bulb temperatures, power with the part load.
+- The terminal units give their maximum capacity whatever the temperature of the water, as
+  in HULC: they are radiators with that output at the heating supply temperature of the
+  system (`tImpulsionCal`), the water of the circuit that feeds them (mixing valve), with a
+  thermostatic valve and no radiant part. The circuit has a pump without power (HULC has
+  none).
+- DHW: the daily volume (`conACSDiario`) at the use temperature, with the hourly profile of
+  the DB-HE (`cte.dhw_profile_schedules()`). Mains water: the monthly temperatures of the
+  DB-HE (Anejo G) for the province of the project corrected with its altitude
+  (`cte.mains_temperatures()`); HULC uses hourly values. The solar
+  contribution (`porcentajeES`, by month if given) is the `solar_fraction` of the demand:
+  it does not reach the plant and is renewable energy.
+- The multiplier of a system multiplies its generators, tank and DHW demands.
+
+Not converted yet: ducted units (`SIS_Conductos`, `SIS_Conductos2`). A system is converted
+only if all the systems that serve its zones can be converted; otherwise those zones keep
+their ideal loads system and `report["systems"]` lists them (`pending`) and the systems
+left out with the reason (`skipped`).
 
 Conditioned spaces without any system follow the rules of the CTE rating: in residential
 buildings (`tipoUso` "Residencial") they get the ideal loads system (the reference
-substitution system), and in other buildings they are left free floating.
+substitution system), and in other buildings they are left free floating. In residential
+buildings a zone with systems for one service only (e.g. radiators) keeps the ideal system
+for the other one (`report["systems"]["substitution"]`).
 
 With the test building of the importer (an office building in climate zone D3, Madrid) the
 annual heating and cooling demand of OpenSimula is 15 % and 17 % above that of HULC; the

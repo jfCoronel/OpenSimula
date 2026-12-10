@@ -682,6 +682,12 @@
      "text": "Preheating by another system: the water drawn enters it (mains water replaces it) and leaves at its temperature; it gives the heat up to that temperature (all the demand, mixed with mains water, if hotter than the use temperature) and the water_system (the backup) heats the rest from there. For installations whose preheating and backup are separate systems, e.g. a central solar plant of a block of flats preheating the water of every flat, each with its own boiler, or two tanks in series. A solar tank with a boiler after it is one plant with the boiler in series (connection \"SERIES\" of its generator).",
      "unit": ""
     },
+    "solar_fraction": {
+     "anchor": "dhw_demand-solar_fraction",
+     "page": "component_list_HVAC_water_systems/",
+     "text": "Part of the demand met by a solar system that is not simulated (e.g. the solar contribution of a project of the CTE, which can change with the month: \"[0.33, 0.5, 0.69, 0.89, 1, 1, 1, 1, 1, 0.73, 0.38, 0.28][month - 1]\"); besides the input_variables, the expression can use month (1-12). That part does not reach the preheat system nor the water system; it is reported as SOLAR_THERMAL energy for DHW (Energy_indicators) and is renewable in the HE4 of CTE_compliance.",
+     "unit": "frac"
+    },
     "use_temperature": {
      "anchor": "dhw_demand-use_temperature",
      "page": "component_list_HVAC_water_systems/",
@@ -712,6 +718,12 @@
      "anchor": "dhw_demand-var-q_preheat",
      "page": "component_list_HVAC_water_systems/",
      "text": "Temperature of the preheat system and heat it gives (mains temperature and 0 without one).",
+     "unit": "W"
+    },
+    "Q_solar": {
+     "anchor": "dhw_demand-var-q_solar",
+     "page": "component_list_HVAC_water_systems/",
+     "text": "Part of the demand met by the solar_fraction (included in Q_supplied).",
      "unit": "W"
     },
     "Q_supplied": {
@@ -935,7 +947,7 @@
     "components": {
      "anchor": "energy_indicators-components",
      "page": "component_list_utils/",
-     "text": "Systems to count (HVAC_DX_system, HVAC_MDX_system, HVAC_SZW_system, HVAC_MZW_system, HVAC_perfect_system, HVAC_water_generator, HVAC_water_system, HVAC_water_circuit). Empty: all those of the project.",
+     "text": "Systems to count (HVAC_DX_system, HVAC_MDX_system, HVAC_SZW_system, HVAC_MZW_system, HVAC_perfect_system, HVAC_water_generator, HVAC_water_system, HVAC_water_circuit, DHW_demand). Empty: all those of the project.",
      "unit": ""
     },
     "conversion_factors": {

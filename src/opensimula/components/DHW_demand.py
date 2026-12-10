@@ -1,4 +1,7 @@
+import numpy as np
+
 from opensimula.Component import Component
+from opensimula.energy import Energy_use
 from opensimula.Message import Message
 from opensimula.Parameters import (
     Parameter_component,
@@ -31,6 +34,10 @@ class DHW_demand(Component):
     used as it comes: only the heat from the mains to the supply temperature is met,
     the rest is unmet (`Q_unmet`) and the time step is flagged (`low_temperature`).
     A plant that is off or cannot heat (e.g. a two-pipe plant cooling) meets nothing.
+
+    `solar_fraction` is the part of the demand met by a solar system that is not
+    simulated (e.g. the monthly solar contribution of a project of the CTE): it does not
+    reach the plant and is reported as renewable solar thermal energy.
     """
 
     def __init__(self, name, project):
@@ -49,6 +56,7 @@ class DHW_demand(Component):
         self.add_parameter(Parameter_float_list("mains_monthly_temperatures", SEVILLA_MAINS, "°C"))
         self.add_parameter(Parameter_math_exp("mains_temperature", "T_month", "°C"))
         self.add_parameter(Parameter_float("distribution_losses", 0, "frac", min=0))
+        self.add_parameter(Parameter_math_exp("solar_fraction", "0", "frac"))
         self.add_variable(Variable("volume_flow", unit="l/h"))  # at the use temperature
         self.add_variable(Variable("T_use", unit="°C"))
         self.add_variable(Variable("T_mains", unit="°C"))
@@ -57,6 +65,7 @@ class DHW_demand(Component):
         self.add_variable(Variable("water_flow", unit="dm³/s"))  # from the plant, at T_supply
         self.add_variable(Variable("Q_demand", unit="W"))  # with distribution losses
         self.add_variable(Variable("Q_preheat", unit="W"))  # given by the preheat system
+        self.add_variable(Variable("Q_solar", unit="W"))  # solar fraction, not simulated
         self.add_variable(Variable("Q_supplied", unit="W"))
         self.add_variable(Variable("Q_unmet", unit="W"))
         self.add_variable(Variable("low_temperature", unit="flag"))
@@ -82,12 +91,15 @@ class DHW_demand(Component):
         super().pre_iteration(time_index, date, daylight_saving)
         var_dic = self.get_parameter_variable_dictionary(time_index)
         var_dic["T_month"] = self.parameter("mains_monthly_temperatures").value[date.month - 1]
+        var_dic["month"] = date.month
         self.T_mains = self.parameter("mains_temperature").evaluate(var_dic)
         self.volume_flow = max(self.parameter("volume_flow").evaluate(var_dic), 0)  # l/h at T_use
         self.T_use = self.parameter("use_temperature").evaluate(var_dic)
         rho_cp = self.props["RHOCP_W"](self.T_use) / 1000  # J/(dm³·K)
         self.Q_demand = (rho_cp * self.volume_flow / 3600 * max(self.T_use - self.T_mains, 0)
                          * (1 + self.parameter("distribution_losses").value))
+        solar = min(max(self.parameter("solar_fraction").evaluate(var_dic), 0), 1)
+        self.Q_solar = self.Q_demand * solar
         self.T_supply = self.T_preheat = self.T_mains
         self.water_flow = 0
         self.Q_supplied = self.Q_preheat = 0
@@ -99,16 +111,17 @@ class DHW_demand(Component):
         # it) and gives the heat up to its temperature (all of it, mixed, if hotter)
         T_in = self.T_mains
         self.Q_preheat = 0
+        Q_system = self.Q_demand - self.Q_solar  # the rest of the solar fraction
         if self.preheat is not None:
             self.T_preheat = self.preheat.get_heating_coil_inlet_T()
             dT_pre = self.T_preheat - self.T_mains
-            if self.Q_demand > 0 and self.preheat.can_heat() and dT_pre > 0:
-                self.Q_preheat = self.Q_demand * min(dT_pre / (self.T_use - self.T_mains), 1)
+            if Q_system > 0 and self.preheat.can_heat() and dT_pre > 0:
+                self.Q_preheat = Q_system * min(dT_pre / (self.T_use - self.T_mains), 1)
                 rho_cp = self.props["RHOCP_W"](self.T_preheat) / 1000
                 self.preheat.add_coil_load(-self.Q_preheat, self.Q_preheat / (rho_cp * dT_pre),
                                            -self.Q_preheat)
                 T_in = min(self.T_preheat, self.T_use)
-        Q_rest = self.Q_demand - self.Q_preheat
+        Q_rest = Q_system - self.Q_preheat
         # the water system heats the rest, from T_in (a plant with DHW priority gives
         # water at its setpoint, up to the capacity of its generators)
         priority = getattr(self.plant, "dhw_priority", False)
@@ -118,7 +131,7 @@ class DHW_demand(Component):
         self.too_cold = can_heat and self.T_supply < self.T_use
         dT = self.T_supply - T_in
         if not can_heat or dT <= 0:
-            self.Q_supplied = self.Q_preheat
+            self.Q_supplied = self.Q_solar + self.Q_preheat
             self.water_flow = 0
             return True
         # hotter than T_use: mixed with mains water, the whole demand; colder: used as
@@ -129,7 +142,7 @@ class DHW_demand(Component):
         rho_cp = self.props["RHOCP_W"](self.T_supply) / 1000
         self.water_flow = Q / (rho_cp * dT)  # from the plant, at T_supply
         self.plant.add_coil_load(-Q, self.water_flow, -Q)
-        self.Q_supplied = self.Q_preheat + Q
+        self.Q_supplied = self.Q_solar + self.Q_preheat + Q
         return True
 
     def post_iteration(self, time_index, date, daylight_saving, converged):
@@ -143,9 +156,18 @@ class DHW_demand(Component):
             "water_flow": self.water_flow,
             "Q_demand": self.Q_demand,
             "Q_preheat": self.Q_preheat,
+            "Q_solar": self.Q_solar,
             "Q_supplied": self.Q_supplied,
             "Q_unmet": self.Q_demand - self.Q_supplied,
             "low_temperature": float(self.too_cold),
         }
         for key, value in values.items():
             self.variable(key).values[time_index] = value
+
+    def get_energy_use(self):
+        """The solar fraction of the demand, renewable solar thermal energy for DHW (the
+        rest is reported by the generators of the plant)."""
+        Q = np.asarray(self.variable("Q_solar").values, dtype=float)
+        if not np.any(Q > 0):
+            return []
+        return [Energy_use("SOLAR_THERMAL", "DHW", Q)]

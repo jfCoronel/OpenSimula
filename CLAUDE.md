@@ -182,7 +182,9 @@ Load into simulation via:
 ### Importers
 - `opensimula.importers.hulc` (`read_ctehexml`, command `opensimula import-hulc`): HULC `.ctehexml` → project dict
   (`ctehexml.py` reader and flat BDL parser, `materials.py` materials/constructions/openings and the HULC
-  catalogue `BDCatalogo.bdc`, `geometry.py` BDL tree, geometry, schedules and conditions, `importer.py`).
+  catalogue `BDCatalogo.bdc`, `geometry.py` BDL tree, geometry, schedules and conditions, `systems.py`
+  HULC systems with the CALENER curves (`systems="HULC"`: multisplit → MDX, unizona → DX, SIS_Acs/SIS_Mixto →
+  water plant, radiators, DHW_demand), `importer.py`).
   The catalogue is not redistributed: `catalogue=`, `HULC_CATALOGUE` or the HULC installation on Windows.
   Test building in `test/data/hulc/`; tests needing the catalogue / CTE weather are skipped without them.
 

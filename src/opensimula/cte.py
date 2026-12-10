@@ -178,6 +178,57 @@ def dhw_profile_schedules(name="dhw_profile_residential"):
     ]
 
 
+# Provinces whose capital has another name in MAINS_TEMPERATURES (names without accents,
+# lower case; "Coruña, A" style names are turned around first)
+PROVINCE_CAPITALS = {
+    "a coruna": "A Coruña", "la coruna": "A Coruña",
+    "alicante": "Alicante/Alacant", "alacant": "Alicante/Alacant",
+    "alicante/alacant": "Alicante/Alacant",
+    "bizkaia": "Bilbao/Bilbo", "vizcaya": "Bilbao/Bilbo",
+    "castellon": "Castellón/Castelló", "castello": "Castellón/Castelló",
+    "castellon/castello": "Castellón/Castelló",
+    "las palmas": "Las Palmas de Gran Canaria",
+    "illes balears": "Palma de Mallorca", "islas baleares": "Palma de Mallorca",
+    "baleares": "Palma de Mallorca", "balears": "Palma de Mallorca",
+    "navarra": "Pamplona/Iruña", "nafarroa": "Pamplona/Iruña",
+    "asturias": "Oviedo",
+    "gipuzkoa": "San Sebastián", "guipuzcoa": "San Sebastián",
+    "cantabria": "Santander",
+    "la rioja": "Logroño", "rioja": "Logroño",
+    "alava": "Vitoria-Gasteiz", "araba": "Vitoria-Gasteiz", "araba/alava": "Vitoria-Gasteiz",
+    "valencia/valencia": "Valencia",
+}
+
+
+def _plain(text):
+    text = str(text).strip().lower()
+    for a, b in zip("áéíóúüàèòç", "aeiouuaeoc"):
+        text = text.replace(a, b)
+    if ", " in text:  # "coruna, a" -> "a coruna"
+        name, article = text.rsplit(", ", 1)
+        text = f"{article} {name}"
+    return text
+
+
+def province_capital(province):
+    """Capital of a Spanish province, as named in ``MAINS_TEMPERATURES`` (Anejo G).
+
+    Args:
+        province (str): province (e.g. "Coruña, A", "Illes Balears", "Jaén") or capital.
+
+    Returns:
+        str: the capital, or None if the province is not known.
+    """
+    plain = _plain(province)
+    if plain in PROVINCE_CAPITALS:
+        return PROVINCE_CAPITALS[plain]
+    for capital in MAINS_TEMPERATURES:
+        names = [_plain(capital)] + [_plain(n) for n in capital.split("/")]
+        if plain in names:
+            return capital
+    return None
+
+
 def mains_temperatures(capital, altitude=None):
     """Monthly mean mains water temperature of the DB-HE (Anejo G), for the
     ``mains_monthly_temperatures`` of a DHW_demand.
