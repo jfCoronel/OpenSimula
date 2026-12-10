@@ -1392,13 +1392,12 @@ def geometry_to_components(floors, building_name="Edificio",
                 inf_r, vent_r, origin_r = _resolve_inf_vent(cond_name, _ac_ref)
                 infil = round(inf_r + vent_r, 4)
                 if c.get("tiene_air_changes"):
-                    _rec = (f" (con recuperador η={float(heat_recovery):.2f})"
+                    _rec = (f" (with heat recovery η={float(heat_recovery):.2f})"
                             if heat_recovery else "")
-                    print(f"[hulc_geometria] {cond_name}: INF-METHOD=CRACK -> "
-                          f"AIR-CHANGES/HR={c['infiltration']} es una referencia "
-                          f"(presión de ensayo), no se aplica literal. "
-                          f"infiltracion={inf_r} ren/h [{origin_r}] + "
-                          f"ventilacion={vent_r} ren/h{_rec} = {infil} ren/h.")
+                    print(f"HULC import, {cond_name}: INF-METHOD=CRACK, AIR-CHANGES/HR="
+                          f"{c['infiltration']} is a reference (test pressure), not applied "
+                          f"as such: infiltration {inf_r} ach [{origin_r}] + ventilation "
+                          f"{vent_r} ach{_rec} = {infil} ach.")
             else:
                 inf_r, _vent_r, _origin_r = _resolve_inf_vent(cond_name, _ac_ref)
                 infil = inf_r

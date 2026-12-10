@@ -117,6 +117,34 @@ def cte_weather_file(folder, climate_zone, province):
     return path
 
 
+def _unique_objects(objects):
+    """The BDL objects without repetitions: HULC files may define the same object
+    (MATERIAL, NAME-FRAME, CONSTRUCTION...) several times, always with the same
+    properties; the first definition is kept.
+
+    Args:
+        objects (list): BDL objects (dicts with "type", "name" and "props").
+
+    Returns:
+        list: the objects, each (type, name) once.
+
+    Raises:
+        ValueError: if two definitions of the same object differ.
+    """
+    seen = {}
+    unique = []
+    for obj in objects:
+        key = (obj["type"], obj["name"])
+        if key in seen:
+            if obj["props"] != seen[key]["props"]:
+                raise ValueError(f"the {obj['type']} \"{obj['name']}\" is defined twice with "
+                                 "different properties")
+            continue
+        seen[key] = obj
+        unique.append(obj)
+    return unique
+
+
 def read_ctehexml(path, project_name=None, catalogue=None,
                   include_geometry=True,
                   weather_file=None, weather_type="MET",
@@ -207,7 +235,7 @@ def read_ctehexml(path, project_name=None, catalogue=None,
 
     # --- BDL block ---
     bdl_text = extract_bdl_block(xml_text)
-    objects = parse_bdl_objects(bdl_text)
+    objects = _unique_objects(parse_bdl_objects(bdl_text))
 
     # --- Filter by type and convert ---
     components = []
@@ -220,30 +248,25 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             defined_material_names.add(comp["name"])
 
     constructions = []
-    # Map base construction name -> real ABSORPTANCE, taken from the
-    # EXTERIOR-WALL/ROOF/UNDERGROUND-WALL objects (the data is there, not in
-    # LAYERS). If several walls use the same base construction with different
-    # ABSORPTANCE, a warning is printed and the first one is used.
+    # Solar ABSORPTANCE: HULC gives it for each wall (EXTERIOR-WALL / ROOF /
+    # UNDERGROUND-WALL objects, not in LAYERS). Each base construction (LAYERS)
+    # takes the first valid value of its walls; the walls with another value get
+    # a variant of the construction (below, after the geometry). Values outside
+    # (0, 1] are not valid (HULC may store garbage, e.g. 2.9e-39, in walls where
+    # it does not use it) and are ignored.
     absorptance_by_construction = {}
-    absorptance_warnings = []
+    absorptance_by_wall = {}
     for obj in objects:
         if obj["type"] in ("EXTERIOR-WALL", "ROOF", "UNDERGROUND-WALL"):
             p = obj["props"]
             if "ABSORPTANCE" not in p:
                 continue
             base = p.get("CONSTRUCCION_MURO", p.get("CONSTRUCTION", ""))
-            value = float(p["ABSORPTANCE"])
-            if base in absorptance_by_construction:
-                if abs(absorptance_by_construction[base] - value) > 1e-6:
-                    absorptance_warnings.append(
-                        f"{base}: {absorptance_by_construction[base]} vs {value} "
-                        f"(in {obj['name']})")
-            else:
-                absorptance_by_construction[base] = value
-    if absorptance_warnings:
-        print("WARNING: different ABSORPTANCE for the same base construction:")
-        for a in absorptance_warnings:
-            print("  ", a)
+            value = _num(p["ABSORPTANCE"], -1.0)
+            if not 0.0 < value <= 1.0:
+                continue
+            absorptance_by_wall[obj["name"]] = (base, value)
+            absorptance_by_construction.setdefault(base, value)
 
     for obj in objects:
         if obj["type"] == "LAYERS":
@@ -519,9 +542,29 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         # Copies go before the geometry (they must exist when the
         # surfaces refer to them).
         components.extend(copies)
+        # Walls whose absorptance differs from that of their base construction:
+        # a variant of the construction with their absorptance.
+        variants = {}
+        for comp in geometry_components:
+            if comp.get("type") != "Building_surface" or comp.get("name") not in absorptance_by_wall:
+                continue
+            base, value = absorptance_by_wall[comp["name"]]
+            if comp.get("construction") != base or base not in base_by_name:
+                continue
+            if abs(value - absorptance_by_construction[base]) > 1e-6:
+                variant_name = f"{base} (absorptance {value:g})"
+                if variant_name not in variants:
+                    variant = copy.deepcopy(base_by_name[base])
+                    variant["name"] = variant_name
+                    variant["solar_alpha"] = [value, value]
+                    variants[variant_name] = variant
+                comp["construction"] = variant_name
+        components.extend(variants.values())
         components.extend(geometry_components)
         n_geometry = dict(Counter(c["type"] for c in geometry_components))
         n_geometry["Construction_underground_copies"] = len(copies)
+        if variants:
+            n_geometry["Construction_absorptance_variants"] = len(variants)
 
     # --- Weather file ---
     # OpenSimula needs a File_met component referenced by the project

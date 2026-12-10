@@ -104,3 +104,16 @@ def test_command_line(tmp_path, capsys):
     assert main(["import-hulc", str(BUILDING), "-o", str(out), "-c", CATALOGUE]) == 0
     assert out.is_file() and "components written" in capsys.readouterr().out
     assert main(["import-hulc", str(tmp_path / "missing.ctehexml"), "-c", CATALOGUE]) == 1
+
+
+def test_shadow_difference_with_invalid_geometry():
+    """Regression: a projection that is an invalid geometry (a self-intersecting
+    'bowtie', from a polygon seen almost edge-on) made GEOS fail in the shadows
+    (example III of the Guía DB-HE); it is repaired instead."""
+    from shapely.geometry import Polygon
+    from opensimula.visual_3D.Polygon_3D import _difference
+    square = Polygon([(0, 0), (4, 0), (4, 4), (0, 4)])
+    bowtie = Polygon([(1, 1), (3, 3), (3, 1), (1, 3)])
+    assert not bowtie.is_valid
+    result = _difference(square, bowtie)
+    assert result.is_valid and 0 < result.area < square.area
