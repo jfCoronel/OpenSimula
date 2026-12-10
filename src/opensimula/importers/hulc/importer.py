@@ -13,6 +13,7 @@ import sys
 from collections import Counter
 
 from . import geometry as geo
+from .systems import convert_systems
 from .ctehexml import (
     read_file,
     extract_bdl_block,
@@ -156,7 +157,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                   use_window_frame_conduct=True,
                   flatten_roof=False,
                   vertical_underground_walls=True,
-                  building_azimuth_sign=1):
+                  building_azimuth_sign=1,
+                  systems="IDEAL"):
     """Read a HULC .ctehexml file and return an OpenSimula project dictionary.
 
     Args:
@@ -177,7 +179,15 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             project is taken, see `cte_weather_file`); a File_met component
             is added and referenced by ``simulation_file_met``.
         weather_type (str): ``file_type`` of the File_met ("MET" or "TMY3").
-        include_hvac (bool): Add HVAC_perfect_system components to the spaces.
+        include_hvac (bool): Add systems to the conditioned spaces (see
+            ``systems``); False: none.
+        systems (str): "IDEAL": an HVAC_perfect_system in each conditioned space
+            (the demand of the building); "HULC": the systems of the HULC project
+            that can be converted (see `systems.convert_systems`). The conditioned
+            spaces served by systems not converted yet keep the ideal one; those
+            without any system in HULC get the ideal one in residential buildings
+            (the substitution system of the reference) and none in the others
+            (free floating, as in the self-referenced rating).
         infiltration (float, optional): Infiltration air changes per hour.
         internal_load_W_m2 (float): Internal load [W/m²] used when the space
             has no conditions in the file.
@@ -565,6 +575,36 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                     variants[variant_name] = variant
                 comp["construction"] = variant_name
         components.extend(variants.values())
+        system_report = None
+        if include_hvac and systems == "HULC":
+            # the real systems take the setpoints and the operation of the ideal
+            # system of each zone, and replace it
+            zone_controls = {c["spaces"]: c for c in geometry_components
+                             if c.get("type") == "HVAC_perfect_system"}
+            converted = convert_systems(xml_text, zone_controls)
+            # conditioned spaces without any system in HULC: in residential
+            # buildings the substitution system of the reference (their demand is
+            # compared with tabulated values computed with the whole dwelling
+            # conditioned): the ideal one; in the other buildings (self-referenced
+            # rating) they float freely
+            residential = str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial")
+            without = sorted(z for z in zone_controls
+                             if z not in converted["served"] and z not in converted["pending"])
+            remove = set(converted["served"]) | (set() if residential else set(without))
+            geometry_components = [
+                c for c in geometry_components
+                if not (c.get("type") == "HVAC_perfect_system" and c["spaces"] in remove)
+            ] + converted["components"]
+            system_report = {
+                "residential": residential,
+                "served": converted["served"],
+                "pending": sorted(z for z in converted["pending"] if z in zone_controls),
+                "without_system": without,
+                "skipped": converted["skipped"],
+                "warnings": converted["warnings"],
+            }
+        elif systems not in ("IDEAL", "HULC"):
+            raise ValueError(f"systems must be IDEAL or HULC, not {systems}")
         components.extend(geometry_components)
         n_geometry = dict(Counter(c["type"] for c in geometry_components))
         n_geometry["Construction_underground_copies"] = len(copies)
@@ -639,6 +679,7 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         "geometry_components": n_geometry,
         "resolved_from_catalogue": resolved_from_catalogue,
         "unresolved": unresolved,
+        "systems": system_report if include_geometry else None,
     }
 
     return project, report
