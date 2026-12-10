@@ -219,7 +219,7 @@ pip install "opensimula[gui]"
 opensimula gui project.json
 </pre>
 
-The [Examples](examples.md) are a good place to start: `opensimula examples` copies them to a folder, ready to open. The project file is optional: without it the app starts with an empty project, and **Open or create a project** opens another JSON file or starts a new one. The page has, from top to bottom:
+The [Examples](examples.md) are a good place to start: `opensimula examples` copies them to a folder, ready to open. The project file is optional: without it the app starts with an empty project, and **Open or create a project** opens another JSON file or starts a new one. **Import a HULC project** converts a `.ctehexml` file of HULC (see [Importing projects](importers.md)) and opens it, not saved yet: Save proposes the name of the HULC file with `.json`. The page has, from top to bottom:
 
 - The **editor** of the project, with its 3D view and its graph, exactly as `pro.editor()`. Every parameter shows its description when the mouse is over its name, and its "?" opens the [component list](component_list.md) at it.
 - **Simulate**, which applies every edit to the project, checks it and simulates it, with a progress bar. Problems found by the check are listed instead of simulating, and the warnings of the simulation (time steps that did not converge…) under the time it took.

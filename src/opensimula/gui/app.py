@@ -60,12 +60,42 @@ def _(mo, os, osm, pathlib):
         ]
         return {"sim": sim, "project": project, "path": path, "problems": problems}
 
+    def import_hulc(path, catalogue=None, weather=None):
+        """A new simulation holding the project imported from a HULC file (.ctehexml).
+
+        It is not saved: the app proposes the name of the HULC file with .json.
+        """
+        from opensimula.importers.hulc import read_ctehexml
+
+        path = pathlib.Path(path).resolve()
+        if weather:  # absolute: the project is read from any folder
+            weather = str(pathlib.Path(weather).expanduser().resolve())
+        sim = osm.Simulation()
+        sim.console_print = False
+        try:
+            data, report = read_ctehexml(str(path), catalogue=catalogue or None, weather_file=weather or None)
+        except (OSError, ValueError) as error:
+            return None, f"Could not import {path.name}: {error}"
+        os.chdir(path.parent)
+        project = sim.new_project(path.stem)
+        project.read_dict(data)
+        problems = [
+            f"{m.level}: {m.text}" for m in sim.message_list() if m.level in ("ERROR", "WARNING")
+        ]
+        if not weather:
+            problems.append("WARNING: no weather file: give one (or the folder of the CTE weather "
+                            "files) to simulate.")
+        session = {"sim": sim, "project": project, "path": None, "problems": problems,
+                   "suggested": path.with_suffix(".json")}
+        return session, (f"Imported {path.name}: climate zone {report['climate_zone']}, "
+                         f"{report['province']}; {len(data['components'])} components.")
+
     def problem_list(lines, kind="warn"):
         """A callout with one line per problem."""
         items = "\n".join(f"- {line}" for line in lines)
         return mo.callout(mo.md(items), kind=kind)
 
-    return open_project, problem_list
+    return import_hulc, open_project, problem_list
 
 
 @app.cell(hide_code=True)
@@ -85,6 +115,22 @@ def _(mo, osm, pathlib):
     )
     open_button = mo.ui.run_button(label="Open")
     new_button = mo.ui.run_button(label="New project")
+    from opensimula.importers.hulc.importer import find_catalogue
+    try:
+        _catalogue = find_catalogue() or ""
+    except FileNotFoundError:
+        _catalogue = ""
+    hulc_browser = mo.ui.file_browser(
+        initial_path=pathlib.Path.cwd(),
+        filetypes=[".ctehexml"],
+        multiple=False,
+        label="HULC project (.ctehexml)",
+    )
+    hulc_catalogue = mo.ui.text(value=_catalogue, label="HULC catalogue (BDCatalogo.bdc, file or folder)",
+                                full_width=True)
+    hulc_weather = mo.ui.text(value="", label="Weather file (.met) or folder of the CTE weather files",
+                              full_width=True)
+    import_button = mo.ui.run_button(label="Import")
     mo.vstack([
         mo.md(f"# OpenSimula <small>{osm.VERSION}</small>"),
         mo.accordion({
@@ -92,9 +138,19 @@ def _(mo, osm, pathlib):
                 browser,
                 mo.hstack([open_button, new_button], justify="start"),
             ]),
+            "Import a HULC project (.ctehexml)": mo.vstack([
+                hulc_browser,
+                hulc_catalogue,
+                hulc_weather,
+                mo.hstack([import_button], justify="start"),
+                mo.md("<small>Materials, constructions, openings, geometry, schedules, space "
+                      "conditions and ideal loads systems; the systems of HULC are not imported "
+                      "yet. See *Importing projects* in the documentation.</small>"),
+            ]),
         }),
     ])
-    return browser, new_button, open_button
+    return (browser, hulc_browser, hulc_catalogue, hulc_weather, import_button, new_button,
+            open_button)
 
 
 @app.cell(hide_code=True)
@@ -106,6 +162,22 @@ def _(browser, mo, new_button, open_button, open_project, set_session):
             mo.output.replace(mo.callout("Choose a project file first.", kind="warn"))
     elif new_button.value:
         set_session(open_project(None))
+    return
+
+
+@app.cell(hide_code=True)
+def _(hulc_browser, hulc_catalogue, hulc_weather, import_button, import_hulc, mo, set_session):
+    mo.stop(not import_button.value)
+    if not hulc_browser.value:
+        mo.output.replace(mo.callout("Choose a HULC file (.ctehexml) first.", kind="warn"))
+    else:
+        _session, _message = import_hulc(hulc_browser.path(0), hulc_catalogue.value.strip(),
+                                         hulc_weather.value.strip())
+        if _session is None:
+            mo.output.replace(mo.callout(_message, kind="danger"))
+        else:
+            set_session(_session)
+            mo.output.replace(mo.callout(_message, kind="success"))
     return
 
 
@@ -127,7 +199,7 @@ def _(get_session, mo, pathlib, problem_list):
 @app.cell(hide_code=True)
 def _(mo, session):
     save_path = mo.ui.text(
-        value=str(session["path"]) if session["path"] else "project.json",
+        value=str(session["path"] or session.get("suggested") or "project.json"),
         label="Save as",
         full_width=True,
     )

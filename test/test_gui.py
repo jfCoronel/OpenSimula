@@ -93,3 +93,26 @@ def test_app_reads_the_weather_next_to_the_project(monkeypatch, tmp_path):
                     elsewhere)
     assert defs["session"]["problems"] == []
     assert pathlib.Path.cwd() == folder.resolve()
+
+
+def test_app_imports_a_hulc_project(monkeypatch, tmp_path):
+    """The section "Import a HULC project": the project imported is opened, not saved,
+    with the name of the HULC file proposed to save it."""
+    import glob
+    building = REPO / "test" / "data" / "hulc" / "edificio_pmt_atecyr_sis3.ctehexml"
+    local = REPO / "test" / "data" / "hulc" / "local"
+    monkeypatch.delenv("HULC_CATALOGUE", raising=False)
+    defs = _run_app(monkeypatch, ["app.py"], tmp_path)
+    assert {"hulc_browser", "hulc_catalogue", "hulc_weather", "import_button"} <= set(defs)
+    import_hulc = defs["import_hulc"]
+    monkeypatch.setattr(sys, "platform", "linux")
+    session, message = import_hulc(building)  # without the catalogue
+    assert session is None and "HULC catalogue" in message
+    catalogues = glob.glob(str(local / "BDCatalogo.bdc*"))
+    if not catalogues or not (local / "CTEdatosMET_20140418").is_dir():
+        pytest.skip("no HULC catalogue or CTE weather files")
+    session, message = import_hulc(building, catalogues[0], str(local / "CTEdatosMET_20140418"))
+    assert "climate zone D3" in message
+    assert session["path"] is None and session["suggested"] == building.with_suffix(".json")
+    assert not [p for p in session["problems"] if p.startswith("ERROR")]
+    assert len(session["project"].component_list(comp_type="Space")) == 8
