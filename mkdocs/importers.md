@@ -48,7 +48,8 @@ opensimula gui building.json
 
 `--weather` takes a `.met` file or the folder of the CTE weather files (the one of the
 climate zone of the project is chosen); `-o` sets the project file to write (by default the
-name of the `.ctehexml` with `.json`) and `--no-hvac` leaves out the ideal loads systems.
+name of the `.ctehexml` with `.json`), `--no-hvac` leaves out the ideal loads systems and
+`--systems HULC` converts the systems of the project (see below).
 
 From Python:
 
@@ -66,9 +67,31 @@ pro.simulate()
 ```
 
 `report` tells what was found: the climate zone and province, the number of components of
-each kind and the elements taken from the catalogue. The systems of the HULC project
-(boilers, heat pumps, multisplit units, domestic hot water...) are not imported yet: the
+each kind and the elements taken from the catalogue. By default (`systems="IDEAL"`) the
 conditioned spaces get ideal loads systems, so the result is the demand of the building.
+
+### Systems
+
+With `systems="HULC"` (`--systems HULC`) the systems of the HULC project are converted to
+OpenSimula systems, with the curves of their equipment (the polynomials of the CALENER
+catalogue, as expressions with their variables clipped to the limits of the curve):
+
+| HULC system | OpenSimula |
+|---|---|
+| `SIS_Autonomo`, `SIS_Autonomo2` (multisplit: outdoor unit and indoor units) | `HVAC_MDX_system`, `MDX_outdoor_unit`, one `MDX_indoor_unit` per zone; `HEAT_RECOVERY` mode if the system recovers heat |
+| `SIS_ClimatizacionUnizona` (air-to-air unit of one zone) | `HVAC_DX_system` and `DX_unit` |
+
+The setpoints and the operation of each zone are those of its ideal loads system (the
+conditions of the space in HULC). Not converted yet: water systems (`SIS_Mixto`,
+`SIS_Acs`: boilers, heat pumps, radiators, tanks, domestic hot water) and ducted units
+(`SIS_Conductos`, `SIS_Conductos2`). A system is converted only if all the systems that
+serve its zones can be converted; otherwise those zones keep their ideal loads system and
+`report["systems"]` lists them (`pending`) and the systems left out with the reason
+(`skipped`).
+
+Conditioned spaces without any system follow the rules of the CTE rating: in residential
+buildings (`tipoUso` "Residencial") they get the ideal loads system (the reference
+substitution system), and in other buildings they are left free floating.
 
 With the test building of the importer (an office building in climate zone D3, Madrid) the
 annual heating and cooling demand of OpenSimula is 15 % and 17 % above that of HULC; the

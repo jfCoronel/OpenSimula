@@ -7,6 +7,7 @@ This is the list of changes to opensimula between each release. For full details
 #### New
 
 - **Importer of HULC projects** (`.ctehexml`, the Spanish CTE tool): `opensimula.importers.hulc.read_ctehexml` and the command `opensimula import-hulc`. Materials, constructions, glazings, frames and opening types (with the HULC catalogue `BDCatalogo.bdc`, given by the user or found in the HULC installation on Windows), geometry, schedules, space conditions, ideal loads systems in the conditioned spaces and the CTE weather file of the climate zone. Based on the importer written by Emilio Argüeso Camacho for his final degree project (TFG) at the Universidad de Sevilla. See [Importing projects](importers.md).
+- **Systems of HULC projects** (`systems="HULC"`, `--systems HULC`): multisplit units (`SIS_Autonomo`, `SIS_Autonomo2`) as `HVAC_MDX_system` and single zone air-to-air units (`SIS_ClimatizacionUnizona`) as `HVAC_DX_system`, with the curves of the CALENER catalogue; spaces without a system get the substitution system in residential buildings and are free floating in the others.
 
 ### 0.12.0 (November 30, 2026)
 
