@@ -89,6 +89,8 @@ def import_hulc(file, output=None, catalogue=None, weather=None, include_hvac=Tr
 
     source = pathlib.Path(file).expanduser()
     target = pathlib.Path(output).expanduser() if output else source.with_suffix(".json")
+    if weather:  # absolute: the project can then be opened from any folder
+        weather = str(pathlib.Path(weather).expanduser().resolve())
     try:
         project, report = read_ctehexml(
             str(source), catalogue=catalogue, include_geometry=True, weather_file=weather,
@@ -96,6 +98,7 @@ def import_hulc(file, output=None, catalogue=None, weather=None, include_hvac=Tr
     except (FileNotFoundError, ValueError) as error:
         print(f"opensimula import-hulc: {error}", file=sys.stderr)
         return 1
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(project, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"{len(project['components'])} components written to {target.resolve()}")
     return 0
