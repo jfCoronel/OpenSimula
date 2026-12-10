@@ -24,7 +24,7 @@
   <text x="775" y="28" text-anchor="middle" class="title">Water side</text>
   <line x1="20" y1="40" x2="990" y2="40" stroke="#e6e5e1" stroke-width="1"/>
 
-  <!-- zones: a system serves one (or several, MZW) of either kind -->
+  <!-- zones: a system serves one (or several: DX, MDX, MZW) of either kind -->
   <rect x="10" y="118" width="172" height="182" rx="8" fill="none" stroke="#eb6834" stroke-width="1" stroke-dasharray="3 3"/>
   <text x="96" y="136" text-anchor="middle" class="note">Space or Load_space</text>
   <rect x="20" y="150" width="150" height="46" rx="6" class="zone"/>
@@ -40,7 +40,7 @@
   <text x="345" y="89" text-anchor="middle" class="uses">ideal loads</text>
   <rect x="250" y="112" width="190" height="46" rx="6" class="system"/>
   <text x="345" y="132" text-anchor="middle" class="name">HVAC_DX_system</text>
-  <text x="345" y="149" text-anchor="middle" class="uses">uses DX_unit</text>
+  <text x="345" y="149" text-anchor="middle" class="uses">uses DX_unit · one or more zones</text>
   <rect x="250" y="172" width="190" height="46" rx="6" class="system"/>
   <text x="345" y="192" text-anchor="middle" class="name">HVAC_MDX_system</text>
   <text x="345" y="209" text-anchor="middle" class="uses">outdoor and indoor units</text>

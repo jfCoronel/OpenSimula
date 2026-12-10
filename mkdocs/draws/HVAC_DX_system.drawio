@@ -169,25 +169,25 @@
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-63" value="" style="endArrow=none;html=1;rounded=0;strokeWidth=2;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="Z2nLBiO_sYQ7mt2MAA_f-36" edge="1">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
             <mxPoint x="286.5" y="430" as="sourcePoint" />
-            <mxPoint x="166.5" y="340" as="targetPoint" />
+            <mxPoint x="106" y="340" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-64" value="" style="endArrow=none;html=1;rounded=0;strokeWidth=2;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="Z2nLBiO_sYQ7mt2MAA_f-76" edge="1">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
             <mxPoint x="215.5" y="179.8" as="sourcePoint" />
-            <mxPoint x="166.5" y="179.8" as="targetPoint" />
+            <mxPoint x="106" y="179.8" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-65" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" edge="1">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="126" y="179.8" as="sourcePoint" />
-            <mxPoint x="156" y="179.8" as="targetPoint" />
+            <mxPoint x="-4" y="179.8" as="sourcePoint" />
+            <mxPoint x="26" y="179.8" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-66" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" edge="1">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
-            <mxPoint x="156" y="339.79999999999995" as="sourcePoint" />
-            <mxPoint x="126" y="339.79999999999995" as="targetPoint" />
+            <mxPoint x="26" y="339.8" as="sourcePoint" />
+            <mxPoint x="-4" y="339.8" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-68" value="" style="endArrow=none;html=1;rounded=0;strokeWidth=2;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="Z2nLBiO_sYQ7mt2MAA_f-26" target="Z2nLBiO_sYQ7mt2MAA_f-67" edge="1">
@@ -223,16 +223,16 @@
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-77" value="" style="endArrow=none;html=1;rounded=0;strokeWidth=2;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" parent="1" target="Z2nLBiO_sYQ7mt2MAA_f-76" edge="1">
           <mxGeometry width="50" height="50" relative="1" as="geometry">
             <mxPoint x="215.5" y="179.8" as="sourcePoint" />
-            <mxPoint x="166.5" y="179.8" as="targetPoint" />
+            <mxPoint x="106" y="179.8" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-76" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;strokeWidth=0.5;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
-          <mxGeometry x="172.5" y="175" width="10" height="10" as="geometry" />
+          <mxGeometry x="145" y="175" width="10" height="10" as="geometry" />
         </mxCell>
-        <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-78" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Outdoor Air&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;( OA )&lt;/font&gt;&lt;/div&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" parent="1" vertex="1">
-          <mxGeometry x="147.5" y="140" width="60" height="30" as="geometry" />
+        <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-78" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Recovered Air&amp;nbsp;&lt;br&gt;( HR )&lt;/font&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" parent="1" vertex="137.5">
+          <mxGeometry x="110" y="140" width="80" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-79" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Zone Air&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;( ZA )&lt;/font&gt;&lt;/div&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" parent="1" vertex="1">
+        <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-79" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Zone Air 1&lt;br&gt;( ZA1 )&lt;/font&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" parent="1" vertex="1">
           <mxGeometry x="551.5" y="295" width="60" height="30" as="geometry" />
         </mxCell>
         <mxCell id="Z2nLBiO_sYQ7mt2MAA_f-80" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Supply Air&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;( SA )&lt;/font&gt;&lt;/div&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" parent="1" vertex="1">
@@ -310,7 +310,62 @@
             <mxPoint x="440" y="180" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-      </root>
+      <mxCell id="dx-hr-1" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;strokeWidth=2;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="26" y="179.8" as="sourcePoint" />
+            <mxPoint x="66" y="179.8" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+<mxCell id="dx-hr-2" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;strokeWidth=2;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="66" y="339.8" as="sourcePoint" />
+            <mxPoint x="26" y="339.8" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+<mxCell id="dx-hr-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;" value="" vertex="1">
+          <mxGeometry height="191" width="40" x="66" y="164" as="geometry" />
+        </mxCell>
+<mxCell id="dx-hr-4" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="66" y="164" as="sourcePoint" />
+            <mxPoint x="106" y="355" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+<mxCell id="dx-hr-5" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="106" y="164" as="sourcePoint" />
+            <mxPoint x="66" y="355" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+<mxCell id="dx-hr-6" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;strokeWidth=0.5;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="10" width="10" x="36" y="175" as="geometry" />
+        </mxCell>
+<mxCell id="dx-hr-7" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;strokeWidth=0.5;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="" vertex="1">
+          <mxGeometry height="10" width="10" x="36" y="335" as="geometry" />
+        </mxCell>
+<mxCell id="dx-hr-8" parent="1" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Outdoor Air&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;( OA )&lt;/font&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="30" width="60" x="11" y="140" as="geometry" />
+        </mxCell>
+<mxCell id="dx-hr-9" parent="1" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Exhaust Air&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;( EA )&lt;/font&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="30" width="60" x="11" y="360" as="geometry" />
+        </mxCell>
+<mxCell id="dx-hr-10" parent="1" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontStyle=2" value="&lt;span style=&quot;font-size: 10px;&quot;&gt;Heat&lt;/span&gt;&lt;br&gt;&lt;div&gt;&lt;span style=&quot;font-size: 10px;&quot;&gt;Recovery&lt;/span&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="30" width="60" x="104" y="245" as="geometry" />
+        </mxCell>
+<mxCell id="dx-ra" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;strokeWidth=0.5;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="336.5" y="335" width="10" height="10" as="geometry" /></mxCell>
+<mxCell id="dx-ra-label" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Return Air&lt;br&gt;( RA )&lt;/font&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1"><mxGeometry x="311.5" y="300" width="60" height="30" as="geometry" /></mxCell>
+<mxCell id="dx-zone2" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="706.5" y="230" width="140" height="130" as="geometry" /></mxCell>
+<mxCell id="dx-sup2" style="endArrow=none;html=1;rounded=0;exitX=0.898;exitY=0.245;exitDx=0;exitDy=0;strokeWidth=2;exitPerimeter=0;" edge="1" parent="1"><mxGeometry width="50" height="50" relative="1" as="geometry"><mxPoint x="606.5" y="180" as="sourcePoint" /><mxPoint x="786.5" y="180" as="targetPoint" /></mxGeometry></mxCell>
+<mxCell id="dx-sup2b" style="endArrow=none;html=1;rounded=0;exitX=0.898;exitY=0.245;exitDx=0;exitDy=0;strokeWidth=2;exitPerimeter=0;" edge="1" parent="1"><mxGeometry width="50" height="50" relative="1" as="geometry"><mxPoint x="786.5" y="180" as="sourcePoint" /><mxPoint x="786.5" y="230" as="targetPoint" /></mxGeometry></mxCell>
+<mxCell id="dx-arr2" style="endArrow=classic;html=1;rounded=0;" edge="1" parent="1"><mxGeometry width="50" height="50" relative="1" as="geometry"><mxPoint x="786.5" y="240" as="sourcePoint" /><mxPoint x="786.5" y="265" as="targetPoint" /></mxGeometry></mxCell>
+<mxCell id="dx-za2" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;strokeWidth=0.5;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="756.5" y="330" width="10" height="10" as="geometry" /></mxCell>
+<mxCell id="dx-za2-label" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;Zone Air 2&lt;br&gt;( ZA2 )&lt;/font&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1"><mxGeometry x="731.5" y="295" width="60" height="30" as="geometry" /></mxCell>
+<mxCell id="dx-ret2a" style="endArrow=classic;html=1;rounded=0;" edge="1" parent="1"><mxGeometry width="50" height="50" relative="1" as="geometry"><mxPoint x="741.5" y="339.3" as="sourcePoint" /><mxPoint x="711.5" y="339.3" as="targetPoint" /></mxGeometry></mxCell>
+<mxCell id="dx-ret2" style="endArrow=none;html=1;rounded=0;exitX=0.898;exitY=0.245;exitDx=0;exitDy=0;strokeWidth=2;exitPerimeter=0;" edge="1" parent="1"><mxGeometry width="50" height="50" relative="1" as="geometry"><mxPoint x="706.5" y="350" as="sourcePoint" /><mxPoint x="516.5" y="340" as="targetPoint" /><Array as="points"><mxPoint x="686.5" y="350" /><mxPoint x="686.5" y="385" /><mxPoint x="516.5" y="385" /></Array></mxGeometry></mxCell>
+<mxCell id="dx-tstat" value="&lt;font style=&quot;font-size: 9px;&quot;&gt;&lt;b&gt;T&lt;/b&gt;&lt;/font&gt;" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;strokeWidth=1;fontSize=9;" vertex="1" parent="1"><mxGeometry x="632" y="312" width="14" height="14" as="geometry" /></mxCell>
+<mxCell id="dx-tstat-label" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;i&gt;Thermostat&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=none;align=center;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1"><mxGeometry x="609" y="325" width="60" height="16" as="geometry" /></mxCell>
+<mxCell id="dx-note" value="&lt;font style=&quot;font-size: 9px;&quot;&gt;&lt;i&gt;Each zone gets air_flow_fractions of the supply air. Control SPACE: thermostat in control_space; control RETURN_AIR: the return air (RA), mixture of the zones, at the setpoints.&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=none;align=left;fillColor=none;html=1;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1"><mxGeometry x="526.5" y="395" width="320" height="36" as="geometry" /></mxCell>
+</root>
     </mxGraphModel>
   </diagram>
 </mxfile>
