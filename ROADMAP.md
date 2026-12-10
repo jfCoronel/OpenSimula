@@ -30,7 +30,26 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   construction (option (b), done: #95, #96), multisplit / VRF (MDX, done: #97),
   ventilation with heat recovery and primary-air AHU (done: #99, #100), schemes (#101),
   MZW economizer fix (#102). **Released 2026-11-30** (#103).
-- **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC.
+- **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC. **0.13.0 released
+  2026-12-10** with HULC phases A, B1 (multisplit, unizona), B2 (water systems) and the
+  core of B3 (HVAC_DX_system for several zones with heat recovery, #108).
+- **0.13.1**: the B3 importer (SIS_Conductos, SIS_Conductos2 → multizone HVAC_DX_system),
+  agreed 2026-12-10 for the next day.
+- IDF importer (phase 1) after HULC.
+
+## Where things stand (2026-12-10, end of the day): 0.13.0 released
+
+- **v0.13.0**, branch `release/0.13.0`: version in pyproject/uv.lock, CITATION, release
+  notes, index. Then: PyPI (the user), GitHub release `v0.13.0`, Zenodo DOI in CITATION.
+- **Next (0.13.1)**: B3 importer. Converter `conductos()` drafted (fractions from the
+  `vImpulsionNom` of the UT_ImpulsionAire × multiplicador, control_space = zonaControl or
+  RETURN_AIR with a warning, vVentilacion → outdoor_air_fraction, enfriamientoGratuito →
+  economizer, recuperacionCalor/eficienciaRecuperador → Heat_recovery SUPPLY_SETPOINTS,
+  shared `dx_unit()` helper warning on capTotRef_FCP), kept in branch
+  `wip/hulc-ducted` (local). To do: update the assert of
+  `test_single_zone_unit_and_zones_with_systems_not_converted` (SIS_Conductos converted
+  now), test with synthetic XML, docs (importers.md, release notes, CLAUDE.md), examples
+  III, IV, V of the Guía (IV converts and converges), tests + ASHRAE, PR.
 
 ## Where things stand (2026-12-10): 0.13, HULC importer phase A
 

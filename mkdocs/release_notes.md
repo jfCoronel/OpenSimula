@@ -2,7 +2,9 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
-### Next version (not released yet)
+### 0.13.0 (December 10, 2026)
+
+Importer of HULC projects (the Spanish CTE tool), with their geometry, constructions, schedules and systems, and the components it needed: ducted DX units for several zones with heat recovery and the solar contribution of the DHW demands. Projects of 0.12 run unchanged (a single zone `HVAC_DX_system` works as before). The ducted units of HULC (`SIS_Conductos`) are converted in the next version.
 
 #### New
 
