@@ -48,6 +48,6 @@ information generated during the simulation.
 
 ## Release notes
 
-__Current Version 0.12.0__ (November 30, 2026): radiators and radiant panels, radiant floor with an active layer in the floor construction, multizone direct expansion (multisplit, VRF) with heat recovery, ventilation with heat recovery and primary air units (also to the inlet of the terminal units). Projects of 0.11 run unchanged; some comfort and economizer results change.
+__Current Version 0.13.0__ (December 10, 2026): importer of HULC projects (`.ctehexml`, the Spanish CTE tool) with their systems (multisplit, single zone DX units, water plants for heating and DHW), ducted DX units for several zones with heat recovery, and the solar contribution of the DHW demands. Projects of 0.12 run unchanged.
 
 The changes of every version, and how to upgrade from earlier ones, are in the [Release notes](release_notes.md).
