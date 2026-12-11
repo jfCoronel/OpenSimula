@@ -4226,6 +4226,12 @@
      "text": "Radiant short wave heat flux at the surfaces due to internal gains.",
      "unit": "W/m²"
     },
+    "shading_factor": {
+     "anchor": "opening-var-shading_factor",
+     "page": "component_list_building/",
+     "text": "Movable shading factor of its opening type (shading_factor): fraction of the solar radiation on the opening that reaches it (exterior openings).",
+     "unit": "frac"
+    },
     "theta_sun": {
      "anchor": "opening-var-theta_sun",
      "page": "component_list_building/",
@@ -4266,6 +4272,12 @@
      "anchor": "opening_type-glazing_fraction",
      "page": "component_list_constructions/",
      "text": "Fraction of the opening made up of a glazing.",
+     "unit": "frac"
+    },
+    "shading_factor": {
+     "anchor": "opening_type-shading_factor",
+     "page": "component_list_constructions/",
+     "text": "Movable shading of the openings (blinds, awnings...): fraction of the solar radiation on an opening that goes through its shading and reaches it, evaluated each time step for each exterior opening of the type. The expression can use month (1-12), hour (0-24), T_ext (outdoor temperature, °C) and E_sol (solar irradiance on the opening, direct and diffuse, with the shadows of the obstacles and the setback, W/m²); the result is limited to 0-1. For example \"0.2 if 6 300 else 1\": in summer, with more than 300 W/m² on the window, only 20 % of the radiation goes through. It reduces the solar radiation absorbed and transmitted by the opening, not its thermal transmittance.",
      "unit": "frac"
     }
    },

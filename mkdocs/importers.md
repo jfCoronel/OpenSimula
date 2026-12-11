@@ -86,6 +86,10 @@ The operation follows the rules of the HULC simulation:
 - **Seasons**: in residential buildings heating only in the heating season and cooling only
   out of it (`SEASON-SCH`); tertiary buildings can heat and cool all the year.
 - **Partitions**: interior convective coefficient of 2 W/m²K on both sides.
+- **Movable shading** of the windows (`transmisividadJulio`): a variant of the opening type
+  of the window (`<type> (shading <value>)`) whose `shading_factor` lets that fraction of
+  the solar radiation through in summer (June to September) when the irradiance on the
+  window is above 300 W/m², as HULC.
 
 ### Systems
 

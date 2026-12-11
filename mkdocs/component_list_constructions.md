@@ -124,6 +124,7 @@ Component for defining the composition of façade openings in buildings. For exa
 - **construction** [_component_, default = "not_defined", component type = Glazing]: Reference to the "Construction" component used. If the opaque part of an opening is defined by a constraction, it will always be assumed to be in steady state for thermal calculations.
 - **glazing_fraction** [_float_, unit = "frac", default = 0.9, min = 0, max = 1]: Fraction of the opening made up of a glazing.
 - **frame_fraction** [_float_, unit = "frac", default = 0.1, min = 0, max = 1]: Fraction of the opening made up of a frame.
+- **shading_factor** [_math_exp_, unit = "frac", default = "1"]: Movable shading of the openings (blinds, awnings...): fraction of the solar radiation on an opening that goes through its shading and reaches it, evaluated each time step for each exterior opening of the type. The expression can use `month` (1-12), `hour` (0-24), `T_ext` (outdoor temperature, °C) and `E_sol` (solar irradiance on the opening, direct and diffuse, with the shadows of the obstacles and the setback, W/m²); the result is limited to 0-1. For example `"0.2 if 6 <= month <= 9 and E_sol > 300 else 1"`: in summer, with more than 300 W/m² on the window, only 20 % of the radiation goes through. It reduces the solar radiation absorbed and transmitted by the opening, not its thermal transmittance.
 
 if the glazing_fraction plus the frame_fraction is less than 1 the rest of the area is assumed to be opaque and formed by the defined cosntruction.
 

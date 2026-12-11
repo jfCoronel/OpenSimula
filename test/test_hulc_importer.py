@@ -215,3 +215,18 @@ def test_operation_of_a_tertiary_building():
     interior = [c for c in p["components"]
                 if c["type"] == "Building_surface" and c["surface_type"] == "INTERIOR"]
     assert interior and all(c["h_cv"] == [2, 2] for c in interior)
+
+
+@needs_catalogue
+@pytest.mark.skipif(not GUIDE_IV.is_file(), reason="no example IV of the DB-HE guide")
+def test_movable_shading_of_the_windows():
+    """transmisividadJulio of a window: a variant of its opening type with the movable
+    shading of HULC (summer, more than 300 W/m² on the window)."""
+    p, _ = read_ctehexml(str(GUIDE_IV), catalogue=CATALOGUE, systems="IDEAL")
+    types = {c["name"]: c for c in p["components"] if c["type"] == "Opening_type"}
+    windows = {c["name"]: c for c in p["components"] if c["type"] == "Opening"}
+    south = types[windows["P02_E02_PE003_V"]["opening_type"]]
+    assert south["name"] == "VENTANA TIPO SUR (shading 0.08)"
+    assert south["shading_factor"] == "0.08 if 6 <= month <= 9 and E_sol > 300 else 1"
+    assert south["glazing"] == types["VENTANA TIPO SUR"]["glazing"]
+    assert windows["P02_E05_PE005_V"]["opening_type"] == "VENTANA NORTE (shading 0.49)"
