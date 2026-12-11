@@ -185,7 +185,7 @@
     "spaces": {
      "anchor": "building_surface-spaces",
      "page": "component_list_building/",
-     "text": "Reference to the \"Space\" components for the side 0 and the side 1 in \"INTERIOR\" and \"VIRTUAL\" surface_type. For \"EXTERIOR\" and \"UNDERGROUND\" only de first element fo de list is used.",
+     "text": "Reference to the \"Space\" components for the side 0 and the side 1 in \"INTERIOR\" and \"VIRTUAL\" surface_type. For \"EXTERIOR\" and \"UNDERGROUND\" only the first element of the list is used. An \"INTERIOR\" surface may have the same space on both sides (e.g. a party wall or an adiabatic partition): both sides are surfaces of that space and the surface exchanges heat only with it.",
      "unit": ""
     },
     "surface_type": {
