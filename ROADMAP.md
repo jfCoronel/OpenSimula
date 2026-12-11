@@ -66,6 +66,11 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   multiplier m stands for m equal systems whose zones have multipliers multiple of m
   (here one system m times bigger); capTotRef_FCP = FCP means sensible and latent grow
   in proportion to the part load (sensible) factor, as DX_unit does.
+- **Future (noted 2026-12-11, the user's request)**: import the buildings whose systems
+  are defined in CALENER-GT (eQuest / DOE-2.2, adapted by the user): HULC exports the
+  geometry as DOE-2 INP and stores the DOE-2 systems in a section of the .ctehexml (the
+  rating is issued back in HULC). Documented as a limitation in importers.md. Ask the user
+  for the section and a test file (the examples here have `<directoCALENERGT>NO`).
 - Next: phase C (comparison with HULC and the Guía examples; example V, floor P04: its
   ducted unit SIS4 at full capacity in January mornings, zones at 14-15 °C), hourly mains
   water, radiant floor with zone multiplier, IDF importer (phase 1).

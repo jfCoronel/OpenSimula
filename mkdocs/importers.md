@@ -167,6 +167,12 @@ indicators of the rating of HULC (`indicators=True`, the default):
   (residencial privado or other uses): `pro.component("cte").report()` after a simulation
   of the whole year.
 
+**Not imported: systems of CALENER-GT.** Large tertiary buildings, usually with water
+systems, are simulated by HULC through CALENER-GT (eQuest with the DOE-2.2 engine): HULC
+exports the geometry to the INP format of DOE-2 and keeps the systems defined in DOE-2 in
+a section of its own of the `.ctehexml` (the rating is always issued from HULC). The
+importer does not read those systems yet: only the systems of HULC listed above.
+
 A system is converted only if all the systems that serve its zones can be converted; otherwise those zones keep
 their ideal loads system and `report["systems"]` lists them (`pending`) and the systems
 left out with the reason (`skipped`).
