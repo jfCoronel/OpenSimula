@@ -553,6 +553,9 @@ def extract_geometry(roots):
                 # space; see extract_space_conditions().
                 "space_conditions": space["props"].get("SPACE-CONDITIONS", ""),
                 "altura": float(space["props"].get("HEIGHT", floor_data["altura"])),
+                # installed lighting power of the space (W/m², HE3)
+                "potencia_iluminacion": (float(space["props"]["POWER"])
+                                         if "POWER" in space["props"] else None),
                 # equal spaces it stands for: MULTIPLIER of the floor times its own
                 "multiplicador": floor_data["multiplicador"] * _multiplier(space["props"]),
                 "poligono": polygon,
@@ -1083,6 +1086,9 @@ def extract_space_conditions(roots):
             # caller that a default value will be used.
             "infiltration": (num("AIR-CHANGES/HR", 0.0) if "AIR-CHANGES/HR" in p
                               else 0.0),
+            # INF-FLOW/AREA: HULC applies it as a ventilation flow (m³/h per m² of
+            # floor) with the INF-SCHEDULE
+            "inf_flow_area": num("INF-FLOW/AREA", 0.0) if "INF-FLOW/AREA" in p else 0.0,
             "tiene_air_changes": (
                 "AIR-CHANGES/HR" in p
                 or ("INF-FLOW/AREA" in p and num("INF-FLOW/AREA", None) == 0.0)
@@ -1187,6 +1193,37 @@ def _fix_slab_spaces_order(components):
         c["spaces"] = [below, above] if alt == -90.0 else [above, below]
 
 
+def _ceiling_thickness(space, floors, thicknesses):
+    """Thickness (m) of the ceiling of a space, to get its net height as HULC.
+
+    Its own horizontal surfaces on top (LOCATION = TOP or TILT 0), the interior
+    ones (slabs) before the roofs; without them, the floors of other spaces whose
+    NEXT-TO is this one. The thinnest of them; 0 if none is known.
+    """
+    if not thicknesses:
+        return 0.0
+    interior, roofs = [], []
+    for s in space["superficies"]:
+        top = s.get("location") == "TOP" or (
+            s.get("localizacion") == "explicita" and s.get("tilt") is not None and s["tilt"] < 30)
+        e = thicknesses.get(s.get("construccion", ""))
+        if top and e:
+            (interior if s["tipo_hulc"] == "INTERIOR-WALL" else roofs).append(e)
+    if interior or roofs:
+        return min(interior or roofs)
+    above = []
+    for floor in floors:
+        for other in floor["espacios"]:
+            for s in other["superficies"]:
+                bottom = s.get("location") == "BOTTOM" or (
+                    s.get("localizacion") == "explicita" and s.get("tilt") is not None
+                    and s["tilt"] > 150)
+                e = thicknesses.get(s.get("construccion", ""))
+                if bottom and e and s.get("vecino") == space["nombre"]:
+                    above.append(e)
+    return min(above) if above else 0.0
+
+
 def geometry_to_components(floors, building_name="Edificio",
                            include_hvac=False,
                            heating_setpoint="20", cooling_setpoint="25",
@@ -1204,7 +1241,8 @@ def geometry_to_components(floors, building_name="Edificio",
                            system_conditions=None,
                            system_conditions_by_space=None,
                            include_unconditioned=False,
-                           construction_thicknesses=None):
+                           construction_thicknesses=None,
+                           seasons=True):
     """Translates the intermediate geometry structure into OpenSimula components.
 
     Produces a Building, the Space_type and Space components, the
@@ -1277,6 +1315,9 @@ def geometry_to_components(floors, building_name="Edificio",
         construction_thicknesses (dict | None): {construction: total
             thickness}, used to find the thickness of the buried perimeter
             wall of each space.
+        seasons (bool): Heating only in the heating season and cooling only out of
+            it (SEASON-SCH of the system conditions), as HULC in residential
+            buildings; tertiary buildings have both all the year.
 
     Returns:
         list[dict]: OpenSimula components.
@@ -1378,6 +1419,9 @@ def geometry_to_components(floors, building_name="Edificio",
     half_load = round(internal_load_W_m2 / 2.0, 3)
 
     generated_space_types = {}     # conditions name -> Space_type name
+    # Space_type of each conditions and its schedule variables, to make the variants
+    # of a space (ventilation per m² of floor, lighting power of the space)
+    type_factors = {}
     if space_conditions:
         for cond_name, c in space_conditions.items():
             st_name = _space_type_name(cond_name)
@@ -1471,6 +1515,16 @@ def geometry_to_components(floors, building_name="Edificio",
                 comp_st["infiltration"] = str(infil)
             components.append(comp_st)
             generated_space_types[cond_name] = st_name
+            scheduled = bool(h_occ or h_lig or h_equ or h_inf)
+            type_factors[cond_name] = {
+                "base": comp_st,
+                "ventilation": (c.get("inf_flow_area", 0.0)
+                                if inf_method == "CRACK-AIR-CHANGE" else 0.0),
+                "lighting": c["light_density"] > 0,
+                "f_inf": f_inf if scheduled else "",
+                "f_occ": f_occ if scheduled else "",
+                "f_lig": f_lig if scheduled else "",
+            }
 
     if not generated_space_types:
         # Fallback: a single generic Space_type for the whole building (only
@@ -1510,6 +1564,7 @@ def geometry_to_components(floors, building_name="Edificio",
     })
 
     openings = []  # added at the end, after the surfaces
+    type_variants = {}  # Space_types of the spaces (see type_factors)
     space_names = []  # list of (name, type) for the HVAC systems
 
     for floor in floors:
@@ -1526,6 +1581,40 @@ def geometry_to_components(floors, building_name="Edificio",
             # space in the .ctehexml; the generic one if not extracted.
             sp_type = generated_space_types.get(sp.get("space_conditions", ""),
                                                 space_type_name)
+            # Variants of the Space_type for this space, as HULC:
+            #  - ventilation per m² of floor (INF-FLOW/AREA, tertiary uses with
+            #    INF-METHOD = CRACK-AIR-CHANGE): air changes INF-FLOW/AREA / net
+            #    height (height - thickness of the ceiling) over the gross volume,
+            #    with the INF-SCHEDULE and only when the space is occupied;
+            #  - tertiary buildings: lighting with the installed power of the space
+            #    (POWER, W/m²) instead of the one of its conditions.
+            factors = type_factors.get(sp.get("space_conditions", ""))
+            if factors is not None and height > 0:
+                base = factors["base"]
+                changes, suffix = {}, ""
+                q = factors["ventilation"]
+                if q > 0:
+                    net_height = height - _ceiling_thickness(sp, floors, construction_thicknesses)
+                    if net_height <= 0:
+                        net_height = height
+                    vent = f"{q / net_height:.6g}"
+                    if factors["f_inf"]:
+                        vent += f"*{factors['f_inf']}"
+                    if factors["f_occ"]:
+                        vent += f"*({factors['f_occ']}>0)"
+                    changes["infiltration"] = f"{base['infiltration']} + {vent}"
+                    suffix += f"_h{net_height:.4g}"
+                power = sp.get("potencia_iluminacion")
+                if not seasons and power is not None and factors["lighting"]:
+                    changes["light_density"] = (f"{power:g}*{factors['f_lig']}"
+                                                if factors["f_lig"] else f"{power:g}")
+                    suffix += f"_L{power:g}"
+                if changes:
+                    variant = base["name"] + suffix
+                    if variant not in type_variants:
+                        type_variants[variant] = dict(base, name=variant, **changes)
+                        components.append(type_variants[variant])
+                    sp_type = variant
             comp_space = {
                 "type": "Space",
                 "name": sp["nombre"],
@@ -1627,6 +1716,9 @@ def geometry_to_components(floors, building_name="Edificio",
                         # party wall against another building conditioned at
                         # a similar temperature.
                         comp["spaces"] = [sp["nombre"], sp["nombre"]]
+                    # interior convective coefficient on both sides (as HULC, hci =
+                    # 2 W/m²K); the default of side 0 is the exterior one
+                    comp["h_cv"] = [2, 2]
                 else:
                     comp["spaces"] = [sp["nombre"]]
                 if s.get("construccion"):
@@ -1957,7 +2049,7 @@ def geometry_to_components(floors, building_name="Edificio",
                 else:
                     base_cool = str(cooling_setpoint)
 
-                if h_season:
+                if h_season and seasons:
                     variables.append(f"sea = {h_season}.values")
                     # season=1 (winter): heating at its setpoint, cooling at 100
                     # season=0 (summer): heating at -100, cooling at its setpoint

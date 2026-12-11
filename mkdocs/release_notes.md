@@ -10,6 +10,11 @@ This is the list of changes to opensimula between each release. For full details
 
 #### Fixed
 
+- HULC importer, operation as in the HULC simulation (example IV of the DB-HE guide, a shop and gym, with the fix of the interior surfaces below: heating 2.3 → 15.4 kWh/m², cooling 32.1 → 46.6 kWh/m²; HULC 14.0 / 36.5):
+    - ventilation of the tertiary uses: `INF-FLOW/AREA` (m³/h per m² of floor) with its schedule only while the space is occupied, over the net height of the space (it was not imported);
+    - lighting of the tertiary buildings with the installed power of each space (`POWER`);
+    - the heating and cooling seasons (`SEASON-SCH`) only in residential buildings: tertiary ones heat and cool all the year;
+    - partitions with the interior convective coefficient (2 W/m²K) on both sides (side 0 had the exterior one).
 - `Building_surface` INTERIOR with the same space on both sides (party walls and adiabatic partitions, as the HULC importer writes them): only side 0 was a surface of the space, side 1 was not solved and stayed at 0 °C, taking heat from the space through the wall. Now both sides are surfaces of the space, so the wall exchanges heat only with it. In HULC projects with party walls or adiabatic slabs it changes the demands a lot (e.g. example IV of the DB-HE guide: heating from 18 to 2 kWh/m², cooling from 5 to 32 kWh/m²).
 
 ### 0.13.1 (December 11, 2026)
