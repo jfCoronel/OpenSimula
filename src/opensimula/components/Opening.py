@@ -265,26 +265,29 @@ class Opening(Component):
         return direct_sunny_fraction
 
     def _f_setback_(self, time_i, azimuth_sur, altitude_sur):
+        # Horizontal angle between the sun and the normal, reduced to [0, 180]
+        # (e.g. a north facade, azimuth 180, with the sun at -120 is 60, not 300)
         theta_h = math.fabs(
-            self._file_met.variable("sol_azimuth").values[time_i] - azimuth_sur
+            (self._file_met.variable("sol_azimuth").values[time_i] - azimuth_sur + 180) % 360
+            - 180
         )
-        f_shadow_h = (
-            self.parameter("setback").value
-            * math.tan(math.radians(theta_h))
-            / self.parameter("width").value
-        )
-        if f_shadow_h > 1:
-            f_shadow_h = 1
         theta_v = math.fabs(
             self._file_met.variable("sol_altitude").values[time_i] - altitude_sur
         )
-        f_shadow_v = (
+        if theta_h >= 90 or theta_v >= 90:  # sun behind the opening
+            return 0
+        f_shadow_h = min(
+            self.parameter("setback").value
+            * math.tan(math.radians(theta_h))
+            / self.parameter("width").value,
+            1,
+        )
+        f_shadow_v = min(
             self.parameter("setback").value
             * math.tan(math.radians(theta_v))
-            / self.parameter("height").value
+            / self.parameter("height").value,
+            1,
         )
-        if f_shadow_v > 1:
-            f_shadow_v = 1
         return (1 - f_shadow_h) * (1 - f_shadow_v)
 
     # _______ post_iteration _______

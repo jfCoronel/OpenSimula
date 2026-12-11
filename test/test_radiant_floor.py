@@ -108,7 +108,7 @@ def test_thermostat_and_water_temperature():
     partly = (valve > 0) & (valve < 1)
     assert partly.sum() > 0
     assert np.allclose(valve[partly], (21 - T[partly]) / 2)
-    assert T.min() > 19
+    assert T[1:].min() > 19  # after the first (start-up) hour
     # always open: more heat; colder water: less heat
     always = simulate(floor_office(control="NONE"))
     assert values(always, "floor_heating", "Q").sum() > 1.5 * values(pro, "floor_heating", "Q").sum()

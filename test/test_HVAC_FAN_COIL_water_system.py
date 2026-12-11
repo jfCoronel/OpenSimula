@@ -382,12 +382,14 @@ def test_HVAC_FAN_COIL_water_system():
 
     # 0.10: the coil no longer cools with the water of the plant in heating mode (it was
     # at 20 °C before its first heating hours, and the plant discarded the load): -71 kWh
-    assert annual_heating == pytest.approx(0.05602134354744623, rel=1e-5)
-    assert annual_cooling == pytest.approx(4.7918622179986, rel=1e-5)
-    assert annual_humidification == pytest.approx(0.5822385063655013, rel=1e-5)
+    # 0.13.3: the MET records are centred half an hour earlier (hour ending), the
+    # weather of each hour changes
+    assert annual_heating == pytest.approx(0.07146842861546321, rel=1e-5)
+    assert annual_cooling == pytest.approx(4.52645626737069, rel=1e-5)
+    assert annual_humidification == pytest.approx(0.5641815552106529, rel=1e-5)
     assert annual_dehumidification == pytest.approx(0.0)
-    assert peak_heating == pytest.approx(2.390719002895933, rel=1e-5)
-    assert peak_cooling == pytest.approx(5.520806314113201, rel=1e-5)
+    assert peak_heating == pytest.approx(2.431963546425347, rel=1e-5)
+    assert peak_cooling == pytest.approx(5.565881196899661, rel=1e-5)
 
     yearly_df = water.variable_dataframe(
         frequency="yearly", value="sum", pos_neg_columns=["Q_generators"]
@@ -395,15 +397,15 @@ def test_HVAC_FAN_COIL_water_system():
     heating_generation = yearly_df["Q_generators_pos"].values[0] / 1e6
     cooling_generation = yearly_df["Q_generators_neg"].values[0] / 1e6
 
-    assert heating_generation == pytest.approx(0.058097146558686835, rel=1e-5)
+    assert heating_generation == pytest.approx(0.07123441354629503, rel=1e-5)
     # 0.11: the cooling coil gives the plant its latent heat (condensation) too, it gave
     # only the sensible heat: -4.937 → -5.519 MWh (+11.8 %); air side unchanged
-    assert cooling_generation == pytest.approx(-5.519329999730686, rel=1e-5)
+    assert cooling_generation == pytest.approx(-5.231523932274489, rel=1e-5)
 
     T_WGO = water.variable("T_generators_out").values
     T_WGI = water.variable("T_generators_in").values
 
-    assert T_WGO.max() == pytest.approx(51.16476848948563, rel=1e-5)
+    assert T_WGO.max() == pytest.approx(50.67724038866942, rel=1e-5)
     assert T_WGO.min() == pytest.approx(7.0)
-    assert T_WGI.max() == pytest.approx(51.1827429496203, rel=1e-5)
-    assert T_WGI.min() == pytest.approx(7.055410892281852, rel=1e-5)
+    assert T_WGI.max() == pytest.approx(50.69858766549523, rel=1e-5)
+    assert T_WGI.min() == pytest.approx(7.0403519667867105, rel=1e-5)
