@@ -37,7 +37,8 @@ def test_File_met_1h():
 
     assert len(hs) == 8760
     assert hs[10] == pytest.approx(9.042, 0.001)
-    assert t[10] == pytest.approx(15.269, 0.001)
+    # MET records centred at solar hour label - 0.5: 9.042 - 0.5 between labels 9 (13.5) and 10 (15.2)
+    assert t[10] == pytest.approx(14.4214, 0.001)
     assert hs[-1] == pytest.approx(22.06089, 0.001)
 
 
@@ -53,7 +54,7 @@ def test_File_met_15m():
 
     assert len(hs) == 8760*4
     assert hs[40] == pytest.approx(8.667, 0.001)
-    assert t[40] == pytest.approx(14.634, 0.001)
+    assert t[40] == pytest.approx(13.7839, 0.001)
     assert hs[-4] == pytest.approx(21.68589, 0.001)
 
 
@@ -150,3 +151,19 @@ def test_perez_surface_facing_away_from_sun():
             isotropic += met.variable("sol_diffuse").values[i] / 2
     assert isotropic > 0
     assert perez < 0.95 * isotropic
+
+
+def test_File_met_records_are_hour_ending():
+    """A MET record labelled h is centred at solar time h - 0.5 (hour ending h): at
+    solar 12:30 the first day it gives exactly the record labelled 13 (index 12), and
+    the year wraps around before 00:30 of January 1st."""
+    sim = osim.Simulation()
+    p1 = sim.new_project("p1")
+    p1.read_dict(project)
+    met = p1.component("sevilla")
+    import datetime as dt
+    date = dt.datetime(2001, 1, 1, 12, 0)
+    assert met._get_solar_interpolation_tuple_(date, 12.5) == (12, 13, 0)
+    i, j, f = met._get_solar_interpolation_tuple_(dt.datetime(2001, 1, 1, 0, 30), 0.2)
+    assert (i, j) == (8759, 0)
+    assert f == pytest.approx(0.7)

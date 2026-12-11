@@ -2,6 +2,13 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
+### 0.13.3 (unreleased)
+
+#### Fixed
+
+- `File_met` with MET files (the CTE climates): the record labelled h is the solar hour ending at h, centred at h − 0.5 (the zenith of the files is the same for the labels 12 and 13), and it was read as centred at h − 1, half an hour early: the weather and the sun of each hour were half an hour ahead. Before 00:30 of January 1st it now interpolates with the last record of the year. It changes the results of every project with MET weather (ASHRAE 140 uses TMY files and does not change); `office_loads.csv` of example 08 is recalculated. Compared hour by hour with the direct radiation on the windows of HULC (example IV of the DB-HE guide), the difference halves.
+- Setback of the openings (`Opening.setback`): the angle between the sun and the facade was not reduced to ±180°, so with the sun at the north-west on a north facade (azimuth 180, sun at −120°) the setback multiplied the direct radiation of the window (up to 8 times) instead of shading it. Now its factor is always between 0 and 1.
+
 ### 0.13.2 (December 11, 2026)
 
 Corrections found comparing the HULC importer with HULC (example IV of the DB-HE guide, a shop and gym): interior surfaces with the same space on both sides (core), the operation of the tertiary buildings and the movable shading of the windows; also the indicators of the rating in the imported projects. Projects of 0.13.1 run unchanged; their results change where they have interior surfaces with the same space on both sides (see Fixed).
