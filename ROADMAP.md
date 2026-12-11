@@ -48,8 +48,8 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 
 ## Where things stand (2026-12-11, night): 0.13.3 released
 
-- **v0.13.3**, branch `release/0.13.3`: version, CITATION, notes, index. Then: PyPI (the
-  user), Zenodo DOI in CITATION.
+- **v0.13.3** (#125): PyPI (the user, checked: wheel and sdist), GitHub release
+  `v0.13.3`, Zenodo version DOI 10.5281/zenodo.25091023 in CITATION.
 - Example IV vs HULC (IDEAL, kWh/m², HULC 14.0 / 36.5): before 0.13.3 13.8 / 37.6; with
   official time, MET fix and the porch 16.0 / 31.4: the agreement of 0.13.2 was partly
   compensation (diffuse radiation above HULC, north windows with the setback bug).
