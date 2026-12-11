@@ -140,9 +140,10 @@ class Comfort_indicators(Component):
         h = self._delta_t / 3600
         states = self._states()
         dates = pd.DatetimeIndex(self.project().dates())
-        rows, monthly = {}, {}
+        rows, monthly, weights = {}, {}, {}
         for zone, s in states.items():
             name = zone.parameter("name").value
+            weights[name] = zone.multiplier() if hasattr(zone, "multiplier") else 1
             c, T = s["counted"], s["T"]
             dh_above = np.where(s["above"], T - s["cooling"], 0).sum() * h if s["cooling"] is not None else 0
             dh_below = np.where(s["below"], s["heating"] - T, 0).sum() * h if s["heating"] is not None else 0
@@ -160,7 +161,8 @@ class Comfort_indicators(Component):
             rows[name] = row
             monthly[name] = (s["above"] | s["below"]) * h
         table = pd.DataFrame.from_dict(rows, orient="index")
-        total = table.sum(numeric_only=True, min_count=1)
+        # zone-hours of all the zones: those of a zone with a multiplier N, N times
+        total = table.select_dtypes("number").mul(pd.Series(weights), axis=0).sum(min_count=1)
         total["T max [°C]"] = table["T max [°C]"].max()
         total["T min [°C]"] = table["T min [°C]"].min()
         table.loc["TOTAL"] = total
@@ -188,7 +190,7 @@ class Comfort_indicators(Component):
         month = pd.DataFrame(monthly, index=dates).resample("ME").sum()
         month.index = month.index.strftime("%b %Y")
         month.index.name = "month"
-        month["TOTAL"] = month.sum(axis=1)
+        month["TOTAL"] = month.mul(pd.Series(weights), axis=1).sum(axis=1)
         month["BUILDING"] = pd.Series(any_outside * h, index=dates).resample("ME").sum().values
         month.loc["Total"] = month.sum()
         t, b = table.loc["TOTAL"], table.loc["BUILDING"]

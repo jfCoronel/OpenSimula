@@ -110,12 +110,12 @@ class CTE_compliance(Component):
         if self.parameter("internal_load").value > 0:
             return self.parameter("internal_load").value, "parameter"
         zones = self.parameter("energy_indicators").component._zones()
-        area = sum(z.parameter("floor_area").value for z in zones)
+        area = sum(z.total_floor_area() for z in zones)
         gains = 0.0
         for z in zones:
             for key in ("people_convective", "people_radiant", "light_convective",
                         "light_radiant", "other_gains_convective", "other_gains_radiant"):
-                gains += np.mean(z.variable(key).values)
+                gains += np.mean(z.variable(key).values) * z.multiplier()
         return (gains / area if area > 0 else 0.0), "simulated gains"
 
     # ______________________ HE4 ______________________

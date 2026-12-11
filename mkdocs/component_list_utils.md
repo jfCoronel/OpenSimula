@@ -59,7 +59,7 @@ AMBIENT is the energy heat pumps take from the environment while heating (none i
 
 - **components** [_component_list_, default = []]: Systems to count (`HVAC_DX_system`, `HVAC_MDX_system`, `HVAC_SZW_system`, `HVAC_MZW_system`, `HVAC_perfect_system`, `HVAC_water_generator`, `HVAC_water_system`, `HVAC_water_circuit`, `DHW_demand`). Empty: all those of the project.
 - **zones** [_component_list_, default = []]: `Space` or `Load_space` whose floor area is the reference area and whose lighting and equipment are counted. Empty: all those of the project.
-- **reference_area** [_float_, unit = "m²", default = 0, min = 0]: Area of the indicators per m². 0: the sum of the `floor_area` of the zones.
+- **reference_area** [_float_, unit = "m²", default = 0, min = 0]: Area of the indicators per m². 0: the sum of the `floor_area` of the zones (times their `multiplier`).
 - **equipment_carrier** [_option_, default = "ELECTRICITY", options = ["ELECTRICITY", "NATURAL_GAS", "LPG", "DIESEL", "BIOMASS"]]: Carrier of the equipment of the spaces (their other gains).
 - **conversion_factors** [_option_, default = "PENINSULA", options = ["PENINSULA", "BALEARES", "CANARIAS", "CEUTA_MELILLA", "NATIONAL", "EXTRAPENINSULAR"]]: Region of the factors of the documento reconocido del RITE "Factores de emisión de CO₂ y coeficientes de paso a energía primaria" (2016), table below. NATIONAL and EXTRAPENINSULAR are for statistics only.
 - **custom_carriers** [_option_list_, default = []]: Carriers whose factors are given by the next three parameters, replacing those of the region.
@@ -134,7 +134,7 @@ Hours each zone is outside the setpoints of the systems that serve it. For every
 
 #### Functions
 
-- **report()**: Tables of the simulation, a `Comfort_report` that a notebook shows as HTML: `zones` (by zone, TOTAL and BUILDING: hours counted, above, below and outside, their percentage, degree-hours above and below, maximum and minimum temperature while counted), `monthly` (hours outside by month and zone, TOTAL and BUILDING) and `summary`. TOTAL adds the zone-hours of every zone; BUILDING counts each hour once, when any zone is counted or outside: it measures time, not zone-hours, as the hours outside setpoint of the CTE DB-HE (several zones outside at the same time count once).
+- **report()**: Tables of the simulation, a `Comfort_report` that a notebook shows as HTML: `zones` (by zone, TOTAL and BUILDING: hours counted, above, below and outside, their percentage, degree-hours above and below, maximum and minimum temperature while counted), `monthly` (hours outside by month and zone, TOTAL and BUILDING) and `summary`. TOTAL adds the zone-hours of every zone (N times those of a zone with `multiplier` N); BUILDING counts each hour once, when any zone is counted or outside: it measures time, not zone-hours, as the hours outside setpoint of the CTE DB-HE (several zones outside at the same time count once).
 
 ### CTE_compliance
 

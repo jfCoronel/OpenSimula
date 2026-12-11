@@ -564,7 +564,7 @@ pro.new_component("HVAC_radiator_system", "panels").set_parameters({
 
 ![HVAC_radiant_floor_system](img/HVAC_radiant_floor_system.png)
 
-Radiant floor (or ceiling) of a `Space` fed by a water plant or circuit; heating only. The pipes are in the heat source plane of the construction of its `surfaces` (`source_layer` of the Construction): the transfer functions of the construction give, in each time step, the heat that goes from the plane to each side and the temperature of the plane, so the floor stores heat and gives it to the room with its own delay. For the plant it is one more coil (`Q_heating_coils`), and the energy is reported by its generators.
+Radiant floor (or ceiling) of a `Space` (with `multiplier` 1) fed by a water plant or circuit; heating only. The pipes are in the heat source plane of the construction of its `surfaces` (`source_layer` of the Construction): the transfer functions of the construction give, in each time step, the heat that goes from the plane to each side and the temperature of the plane, so the floor stores heat and gives it to the room with its own delay. For the plant it is one more coil (`Q_heating_coils`), and the energy is reported by its generators.
 
 The water gives the source plane, with the effectiveness of the pipes,
 

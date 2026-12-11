@@ -94,6 +94,10 @@ class HVAC_radiant_floor_system(Component):
                 errors.append(Message(
                     f"Error: {name}, surface {surface.parameter('name').value} must have a "
                     "construction with source_layer", "ERROR"))
+        space = self.parameter("space").component
+        if space is not None and space.multiplier() != 1:
+            errors.append(Message(f"Error: {name}, the multiplier of its space must be 1 "
+                                  "(radiant floor of several equal spaces not available)", "ERROR"))
         return errors
 
     def pre_simulation(self, n_time_steps, delta_t):

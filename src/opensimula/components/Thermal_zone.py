@@ -26,6 +26,12 @@ class Thermal_zone(Component):
     - implement ``_zone_thermal_equation_()`` and ``_zone_humidity_equation_()``,
       the balances of the zone without the systems.
 
+    A zone with ``multiplier`` N (parameter of the subclasses) stands for N equal
+    zones: it is simulated once, and its systems serve the N of them. The balance
+    equations seen by the systems are those of the N zones (the zone ones times N), so
+    the air and heat of the systems are their totals for the N zones and each one gets
+    1/N; the heat of the systems stored in the variables of the zone is that of one.
+
     The dictionaries of the systems have the keys ``M_a`` (supplied dry air, kg/s),
     ``T_a`` (its temperature, °C), ``w_a`` (its humidity, g/kg), ``Q_s`` (sensible
     heat added directly, W) and ``M_w`` (water vapour added directly, g/s);
@@ -50,6 +56,24 @@ class Thermal_zone(Component):
                 K_hum·w = F_hum with w in g/kg.
         """
         raise NotImplementedError
+
+    def multiplier(self):
+        """Number of equal zones this one stands for.
+
+        Returns:
+            int: the parameter ``multiplier`` (1 if the zone has none).
+        """
+        if "multiplier" in self._parameters_:
+            return self.parameter("multiplier").value
+        return 1
+
+    def total_floor_area(self):
+        """Floor area of the N equal zones (m²): floor_area × multiplier.
+
+        Returns:
+            float: area (m²).
+        """
+        return self.parameter("floor_area").value * self.multiplier()
 
     # _________________ Systems _________________
 
@@ -169,6 +193,8 @@ class Thermal_zone(Component):
         """
         self._acumulate_u_systems()
         K_zone, F_zone = self._zone_thermal_equation_()
+        n = self.multiplier()  # the N equal zones
+        K_zone, F_zone = n * K_zone, n * F_zone
         F_tot = (
             F_zone
             + self._M_T_a_u_systems * self.props["C_PA"]
@@ -197,6 +223,8 @@ class Thermal_zone(Component):
         """
         self._acumulate_u_systems()
         K_zone, F_zone = self._zone_humidity_equation_()
+        n = self.multiplier()  # the N equal zones
+        K_zone, F_zone = n * K_zone, n * F_zone
         K_hum = K_zone + self._M_a_u_systems
         F_hum = F_zone + self._M_w_a_u_systems + self._M_w_u_systems
         if include_control_system:
@@ -326,29 +354,31 @@ class Thermal_zone(Component):
             self.variable("rel_humidity").values[time_index] = rh
 
     def _calculate_system_heat_(self, time_i):
-        """Store the heat supplied by the systems at the solved T and w of the step.
+        """Store the heat supplied by the systems at the solved T and w of the step (to
+        one of the N equal zones of a multiplier).
 
         Args:
             time_i (int): time index.
         """
+        n = self.multiplier()
         # The uncontrolled systems may have changed since the last thermal solution (e.g. a VAV
         # system replaces its maximum air flow by a controlled flow): report the current ones
         self._acumulate_u_systems()
         self.variable("u_system_sensible_heat").values[time_i] = self.props["C_PA"] * (
             self._M_T_a_u_systems - self._M_a_u_systems * self._T
-        ) + self._Q_s_u_systems  # their air and their heat (e.g. radiators)
+        ) / n + self._Q_s_u_systems / n  # their air and their heat (e.g. radiators)
         self.variable("system_sensible_heat").values[time_i] = (
             self.control_system["M_a"]
             * self.props["C_PA"]
             * (self.control_system["T_a"] - self._T)
             + self.control_system["Q_s"]
-        )
+        ) / n
         self.variable("u_system_latent_heat").values[time_i] = self.props["LAMBDA"] * (
             self._M_w_a_u_systems - self._M_a_u_systems * self._w + self._M_w_u_systems
-        )
+        ) / n
         self.variable("system_latent_heat").values[time_i] = (
             self.control_system["M_a"]
             * self.props["LAMBDA"]
             * (self.control_system["w_a"] - self._w)
             + self.control_system["M_w"] * self.props["LAMBDA"]
-        )
+        ) / n
