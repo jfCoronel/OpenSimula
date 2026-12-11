@@ -65,10 +65,17 @@ def test_dhw_demand_of_a_combi_plant():
 
 
 def test_balance_when_a_time_step_does_not_converge():
-    """With the boiler short, the start of a morning does not converge (the load of the
-    tank comes and goes with the temperature of the plant): the plant stores the
-    temperature that satisfies the balance of the last iteration, not the relaxed one."""
-    pro = charging(False, 4000)
+    """With the boiler short and few iterations, time steps do not converge (the load of
+    the tank comes and goes with the temperature of the plant): the plant stores the
+    temperature that satisfies the balance of the last iteration, not the relaxed one.
+    (The iterations are limited so that it does not depend on a morning of the weather
+    that happens not to converge.)"""
+    data = tanks.charging_circuit(dead_band=5)
+    for c in data["components"]:
+        if c["name"] == "condensing_boiler":
+            c["nominal_heating_capacity"] = 4000
+    data["n_max_iteration"] = 3
+    pro = tanks.simulate(data, days=31)
     assert not pro._sim_df["converged"].all()
     p = "hot_water"
     residual = (v(pro, p, "Q_generators") + v(pro, p, "Q_loads") + v(pro, p, "Q_process")

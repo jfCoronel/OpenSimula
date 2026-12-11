@@ -1185,7 +1185,7 @@
     "file_type": {
      "anchor": "file_met-file_type",
      "page": "component_list_files/",
-     "text": "Weather file type. \"MET\": MET format. .MET format (CTE documentation), \"TMY3\" TMY3 format TMY3 format description, \"TMY2\" TMY2 format TMY2 format description,\"WYEC2\" Weather Year for Energy Calculations 2 WYEC2 information.",
+     "text": "Weather file type. \"MET\": MET format, the hourly records in solar time, the one labelled h is the hour ending at h (centred at h − 0.5) .MET format (CTE documentation), \"TMY3\" TMY3 format TMY3 format description, \"TMY2\" TMY2 format TMY2 format description,\"WYEC2\" Weather Year for Energy Calculations 2 WYEC2 information.",
      "unit": ""
     },
     "tilted_diffuse_model": {

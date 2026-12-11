@@ -207,8 +207,10 @@ def test_HVAC_water_system_high_load():
     assert losses == pytest.approx(0.0)
     # 0.10: at full load the capacity of the chiller is the one at the actual water
     # temperature, larger when the water is warmer: the water warms up much less
-    assert delta_U_pos == pytest.approx(0.01381299227264991, rel=1e-5)
-    assert delta_U_neg == pytest.approx(-0.010458764276310562, rel=1e-5)
+    # 0.13.3: the MET records are centred half an hour earlier (hour ending), the
+    # weather of each hour changes
+    assert delta_U_pos == pytest.approx(0.0137411208090778, rel=1e-5)
+    assert delta_U_neg == pytest.approx(-0.010386815881238177, rel=1e-5)
     assert cooling_generation == pytest.approx(-5.981924739703692, rel=1e-5)
     assert heating_generation == pytest.approx(0.297568968, rel=1e-5)
 

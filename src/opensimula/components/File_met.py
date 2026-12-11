@@ -333,16 +333,14 @@ class File_met(Component):
             day = day - 1
         elif (solar_hour - datetime.hour < -10): # solar hour next day
             day = day + 1
-        # El primer valor es a las 00:30
-        index = solar_hour + (day-1)*24
-        if index < 0:
-            index = 0
-        elif index >= 8760:
-            index = 8760
+        # MET records are labelled with the solar hour that ENDS the interval:
+        # record k (label k+1) is centred at solar time k + 0.5 (the first one
+        # at 00:30, the zenith of the file is the same for labels 12 and 13).
+        # The year wraps around (typical year): before 00:30 of January 1st
+        # it interpolates with the last record.
+        index = (solar_hour - 0.5 + (day - 1) * 24) % 8760
         i = math.floor(index)
-        j = i + 1
-        if j >= 8760:
-            j = 8760
+        j = (i + 1) % 8760
         f = index - i
         return (i, j, f)
 
