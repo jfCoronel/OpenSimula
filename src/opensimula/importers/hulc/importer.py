@@ -228,6 +228,36 @@ def _layer_thickness(material, thickness):
     return thickness
 
 
+def shade_vertices(props):
+    """Vertices of a BUILDING-SHADE of HULC, in the coordinates of the building.
+
+    HULC writes them in two ways: the vertices V1, V2, ... or a rectangle as the
+    explicit surfaces (corner X, Y, Z, WIDTH, HEIGHT, TILT and AZIMUTH).
+
+    Args:
+        props (dict): Properties of the BUILDING-SHADE object.
+
+    Returns:
+        list[list[float]]: Vertices [x, y, z] (m); empty if it has neither.
+    """
+    vertices = []
+    k = 1
+    while f"V{k}" in props:
+        vertices.append([float(c) for c in props[f"V{k}"]])
+        k += 1
+    if vertices:
+        return vertices
+    if "WIDTH" in props and "HEIGHT" in props:
+        w, h = _num(props["WIDTH"]), _num(props["HEIGHT"])
+        corner = (_num(props.get("X", 0.0)), _num(props.get("Y", 0.0)),
+                  _num(props.get("Z", 0.0)))
+        verts, _ = geo._hulc_local_to_world(
+            corner, _num(props.get("AZIMUTH", 0.0)), _num(props.get("TILT", 90.0)),
+            [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)])
+        return [[float(c) for c in v] for v in verts]
+    return []
+
+
 def read_ctehexml(path, project_name=None, catalogue=None,
                   include_geometry=True,
                   weather_file=None, weather_type="MET",
@@ -731,6 +761,18 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             }
         elif systems not in ("IDEAL", "HULC"):
             raise ValueError(f"systems must be IDEAL or HULC, not {systems}")
+        # Shades of the building (BUILDING-SHADE: neighbouring buildings, porches,
+        # overhangs...), as Solar_surface that cast shadows
+        building = next((c["name"] for c in geometry_components if c.get("type") == "Building"),
+                        None)
+        if building is not None:
+            for obj in objects:
+                if obj["type"] != "BUILDING-SHADE":
+                    continue
+                vertices = shade_vertices(obj["props"])
+                shade = geo.shade_to_component(obj["name"], vertices, building)
+                if shade is not None:
+                    geometry_components.append(shade)
         components.extend(geometry_components)
         if indicators and include_hvac:
             space_types = {sp["nombre"]: sp.get("tipo", "") for floor in floors
@@ -775,7 +817,7 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         theta = math.radians(building_azimuth)
         cos_t, sin_t = math.cos(theta), math.sin(theta)
         for c in components:
-            if c.get("type") != "Building_surface":
+            if c.get("type") not in ("Building_surface", "Solar_surface"):
                 continue
             if "azimuth" in c:
                 c["azimuth"] = round(
@@ -791,6 +833,11 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         "time_step": 3600,
         "n_time_steps": 8760,
         "initial_time": "01/01/2001 00:00:00",
+        # HULC works in official time: the schedules move one hour in summer
+        # (last Sunday of March to last Sunday of October, 2001)
+        "daylight_saving": True,
+        "daylight_saving_start_time": "25/03/2001 02:00:00",
+        "daylight_saving_end_time": "28/10/2001 03:00:00",
         "components": components,
     }
     if met_name is not None:

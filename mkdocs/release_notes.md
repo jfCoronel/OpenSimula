@@ -2,6 +2,15 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
+### 0.13.3 (unreleased)
+
+#### Fixed
+
+- HULC importer, shades and time as in the HULC simulation (examples IV and II of the DB-HE guide, compared hour by hour with the radiation on the windows of HULC):
+    - the `BUILDING-SHADE` of the project (neighbouring buildings, porches...) are imported as `Solar_surface` that cast shadows, turned with the building; they were not imported;
+    - the overhang and the fins of the windows (`OVERHANG-*`, `LEFT-FIN-*`, `RIGHT-FIN-*`) as `Solar_surface` on the wall of each window; they were not imported (example II: the direct radiation on its loggias, hourly error against HULC from ~90 to ~35 W/m²);
+    - the schedules in official time (`daylight_saving` from the last Sunday of March to the last Sunday of October), as HULC.
+
 ### 0.13.2 (December 11, 2026)
 
 Corrections found comparing the HULC importer with HULC (example IV of the DB-HE guide, a shop and gym): interior surfaces with the same space on both sides (core), the operation of the tertiary buildings and the movable shading of the windows; also the indicators of the rating in the imported projects. Projects of 0.13.1 run unchanged; their results change where they have interior surfaces with the same space on both sides (see Fixed).

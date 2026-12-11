@@ -90,6 +90,18 @@ The operation follows the rules of the HULC simulation:
   of the window (`<type> (shading <value>)`) whose `shading_factor` lets that fraction of
   the solar radiation through in summer (June to September) when the irradiance on the
   window is above 300 W/m², as HULC.
+- **Official time**: the project has `daylight_saving` (last Sunday of March to last
+  Sunday of October), so the schedules move one hour in summer as in HULC; the weather and
+  the sun stay in solar time.
+- **Shades**: the `BUILDING-SHADE` of the project (neighbouring buildings, porches,
+  canopies...), given by their vertices or as a rectangle, are `Solar_surface` that cast
+  shadows on the building, turned with it (`BUILD-PARAMETERS AZIMUTH`). The overhang and
+  the fins of each window (`OVERHANG-*`, `LEFT-FIN-*`, `RIGHT-FIN-*`, as in DOE-2: the
+  overhang at `OVERHANG-B` above the window and `OVERHANG-A` to the left of it, tilted
+  down below an `OVERHANG-ANGLE` of 90°; the fins at `FIN-A` from the sides, their top
+  `FIN-B` below the top of the window) are `Solar_surface` named `<window>_shade<n>`,
+  attached to the outer face of the wall; the setback of the window (`SETBACK`) is its
+  `setback`.
 
 ### Systems
 
