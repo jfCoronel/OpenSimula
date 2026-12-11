@@ -49,7 +49,8 @@ opensimula gui building.json
 `--weather` takes a `.met` file or the folder of the CTE weather files (the one of the
 climate zone of the project is chosen); `-o` sets the project file to write (by default the
 name of the `.ctehexml` with `.json`), `--no-hvac` leaves out the ideal loads systems and
-`--systems HULC` converts the systems of the project (see below).
+`--systems HULC` converts the systems of the project (see below); `--no-indicators` leaves
+out the indicators of the rating.
 
 From Python:
 
@@ -132,6 +133,19 @@ system m times bigger (capacities, powers and air flows of its units, its genera
 tank, terminal units and DHW demands), the same at the same part load. For example, a
 system ×2 for spaces ×4: one system twice as big for spaces with multiplier 4 (two systems
 with two equal spaces each).
+
+**Indicators of the rating.** With the systems (ideal or of HULC), the project gets the
+indicators of the rating of HULC (`indicators=True`, the default):
+
+- `Energy_indicators` "energy": the area of the habitable spaces (TYPE CONDITIONED or
+  UNCONDITIONED, with their multipliers), the conversion factors of the region of the
+  province (peninsula, Baleares, Canarias, Ceuta and Melilla).
+- `Comfort_indicators` "comfort": the hours outside setpoint of the conditioned spaces,
+  1 K beyond the setpoints.
+- `CTE_compliance` "cte": C_ep,nren, C_ep,tot, hours outside setpoint and, with DHW, the
+  renewable share (HE4), with the limits of the climate zone and the use of the building
+  (residencial privado or other uses): `pro.component("cte").report()` after a simulation
+  of the whole year.
 
 A system is converted only if all the systems that serve its zones can be converted; otherwise those zones keep
 their ideal loads system and `report["systems"]` lists them (`pending`) and the systems

@@ -57,6 +57,47 @@ WINDOWS_CATALOGUE_FOLDERS = []
 CATALOGUE_NAME = "BDCatalogo.bdc"
 # Provinces whose climates are those of the Canary Islands (files zona<zone>c.met)
 CANARY_PROVINCES = ("Las Palmas", "Santa Cruz de Tenerife")
+# Region of the conversion factors (documento reconocido del RITE) of some provinces;
+# the others: PENINSULA
+FACTOR_REGIONS = {"las palmas": "CANARIAS", "santa cruz de tenerife": "CANARIAS",
+                  "illes balears": "BALEARES", "baleares": "BALEARES", "balears": "BALEARES",
+                  "ceuta": "CEUTA_MELILLA", "melilla": "CEUTA_MELILLA"}
+
+
+def indicator_components(space_types, general_data):
+    """Energy_indicators, Comfort_indicators and CTE_compliance of a HULC project, as
+    the rating of HULC: the reference area is that of the habitable spaces (TYPE
+    CONDITIONED or UNCONDITIONED), the hours outside setpoint those of the
+    conditioned ones (1 K), the limits of the climate zone and use of the building,
+    the conversion factors of its region.
+
+    Args:
+        space_types (dict): {space: HULC TYPE}.
+        general_data (dict): general data of the file (zonaClimatica, provincia,
+            tipoUso).
+
+    Returns:
+        list: the three component dicts ("energy", "comfort", "cte").
+    """
+    habitable = [s for s, t in space_types.items() if t in ("CONDITIONED", "UNCONDITIONED")]
+    conditioned = [s for s, t in space_types.items() if t == "CONDITIONED"]
+    residential = str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial")
+    province = str(general_data.get("provincia", "")).strip().lower()
+    zone = str(general_data.get("zonaClimatica", "")).strip().replace("α", "alpha")
+    if zone.lower().startswith("alfa"):  # HULC writes "alfa3"
+        zone = "alpha" + zone[4:]
+    return [
+        {"type": "Energy_indicators", "name": "energy",
+         "description": "Energy of the building (HULC rating): habitable spaces",
+         "zones": habitable,
+         "conversion_factors": FACTOR_REGIONS.get(province, "PENINSULA")},
+        {"type": "Comfort_indicators", "name": "comfort",
+         "description": "Hours outside setpoint of the conditioned spaces", "zones": conditioned,
+         "tolerance": 1},
+        {"type": "CTE_compliance", "name": "cte", "energy_indicators": "energy",
+         "comfort_indicators": "comfort", "climate_zone": zone,
+         "building_use": "RESIDENTIAL_PRIVATE" if residential else "OTHER"},
+    ]
 
 
 def find_catalogue(catalogue=None):
@@ -160,7 +201,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                   flatten_roof=False,
                   vertical_underground_walls=True,
                   building_azimuth_sign=1,
-                  systems="IDEAL"):
+                  systems="IDEAL",
+                  indicators=True):
     """Read a HULC .ctehexml file and return an OpenSimula project dictionary.
 
     Args:
@@ -235,6 +277,9 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             13370 of OpenSimula on vertical surfaces. Horizontal slabs are
             UNDERGROUND in both cases.
         building_azimuth_sign (int): Sign applied to BUILD-PARAMETERS.AZIMUTH.
+        indicators (bool): With the geometry and the systems, add the indicators of
+            the rating of HULC (see `indicator_components`): Energy_indicators
+            "energy", Comfort_indicators "comfort" and CTE_compliance "cte".
 
     Returns:
         tuple: (project, report), the OpenSimula project dictionary and a
@@ -635,6 +680,10 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         elif systems not in ("IDEAL", "HULC"):
             raise ValueError(f"systems must be IDEAL or HULC, not {systems}")
         components.extend(geometry_components)
+        if indicators and include_hvac:
+            space_types = {sp["nombre"]: sp.get("tipo", "") for floor in floors
+                           for sp in floor["espacios"]}
+            components.extend(indicator_components(space_types, general_data))
         n_geometry = dict(Counter(c["type"] for c in geometry_components))
         n_geometry["Construction_underground_copies"] = len(copies)
         if variants:

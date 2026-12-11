@@ -60,6 +60,8 @@ def main(argv=None):
     hulc.add_argument("--systems", choices=["IDEAL", "HULC"], default="IDEAL",
                       help="IDEAL: ideal loads systems in the conditioned spaces (default); "
                       "HULC: the systems of the project that can be converted")
+    hulc.add_argument("--no-indicators", action="store_true",
+                      help="without the indicators of the rating (energy, comfort, cte)")
     args = parser.parse_args(argv)
 
     if args.command == "gui":
@@ -68,12 +70,13 @@ def main(argv=None):
         return copy_examples(args.folder)
     if args.command == "import-hulc":
         return import_hulc(args.file, args.output, args.catalogue, args.weather,
-                           include_hvac=not args.no_hvac, systems=args.systems)
+                           include_hvac=not args.no_hvac, systems=args.systems,
+                           indicators=not args.no_indicators)
     return 0
 
 
 def import_hulc(file, output=None, catalogue=None, weather=None, include_hvac=True,
-                systems="IDEAL"):
+                systems="IDEAL", indicators=True):
     """Convert a HULC project (.ctehexml) to an OpenSimula project file (JSON).
 
     Args:
@@ -86,6 +89,8 @@ def import_hulc(file, output=None, catalogue=None, weather=None, include_hvac=Tr
             spaces. Defaults to True.
         systems (str, optional): "IDEAL" (ideal loads systems) or "HULC" (the systems
             of the project that can be converted). Defaults to "IDEAL".
+        indicators (bool, optional): add the indicators of the rating (Energy_indicators,
+            Comfort_indicators, CTE_compliance). Defaults to True.
 
     Returns:
         int: exit code (0 if the project was written).
@@ -101,7 +106,7 @@ def import_hulc(file, output=None, catalogue=None, weather=None, include_hvac=Tr
         project, report = read_ctehexml(
             str(source), catalogue=catalogue, include_geometry=True, weather_file=weather,
             weather_type="MET", include_hvac=include_hvac, use_cte_schedules=True,
-            systems=systems)
+            systems=systems, indicators=indicators)
     except (FileNotFoundError, ValueError) as error:
         print(f"opensimula import-hulc: {error}", file=sys.stderr)
         return 1

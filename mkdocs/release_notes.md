@@ -4,6 +4,10 @@ This is the list of changes to opensimula between each release. For full details
 
 ### Next version
 
+#### New
+
+- HULC importer: the indicators of the rating (`indicators=True`, `--no-indicators` to leave them out): `Energy_indicators`, `Comfort_indicators` and `CTE_compliance` with the area of the habitable spaces, the hours outside setpoint of the conditioned ones, the limits of the climate zone and use of the building and the conversion factors of its region.
+
 #### Fixed
 
 - `Building_surface` INTERIOR with the same space on both sides (party walls and adiabatic partitions, as the HULC importer writes them): only side 0 was a surface of the space, side 1 was not solved and stayed at 0 °C, taking heat from the space through the wall. Now both sides are surfaces of the space, so the wall exchanges heat only with it. In HULC projects with party walls or adiabatic slabs it changes the demands a lot (e.g. example IV of the DB-HE guide: heating from 18 to 2 kWh/m², cooling from 5 to 32 kWh/m²).
