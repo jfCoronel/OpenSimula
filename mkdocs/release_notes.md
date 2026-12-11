@@ -2,7 +2,9 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
-### Next version (not released yet)
+### 0.13.1 (December 11, 2026)
+
+Completes the systems of the HULC importer with the ducted units and the multipliers of floors, spaces and systems, with zone multipliers in the core. Recommended version of the 0.13 series. Projects of 0.13.0 run unchanged; the `state` of the `HVAC_DX_system` in heating changes (see Fixed).
 
 #### New
 
