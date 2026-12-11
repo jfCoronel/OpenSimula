@@ -33,11 +33,25 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 - **0.13**: the importers, EnergyPlus IDF (phase 1) and HULC. **0.13.0 released
   2026-12-10** with HULC phases A, B1 (multisplit, unizona), B2 (water systems) and the
   core of B3 (HVAC_DX_system for several zones with heat recovery, #108).
-- **0.13.1**: the B3 importer (SIS_Conductos, SIS_Conductos2 → multizone HVAC_DX_system),
-  agreed 2026-12-10 for the next day.
+- **0.13.1**: the B3 importer (SIS_Conductos, SIS_Conductos2 → multizone HVAC_DX_system,
+  #111), heating `state` of HVAC_DX_system (#110), zone multiplier (#112), HULC
+  multipliers and capTotRef_FCP (#113). **Released 2026-12-11**: the stable version of
+  the series, the one for PyPI (agreed with the user).
 - IDF importer (phase 1) after HULC.
 
-## Where things stand (2026-12-10, end of the day): 0.13.0 released
+## Where things stand (2026-12-11): 0.13.1 released
+
+- **v0.13.1**, branch `release/0.13.1`: version, CITATION, notes, index. Then: PyPI (the
+  user; 0.13.1 is the stable one to upload), Zenodo DOI in CITATION.
+- HULC rules from the user (CALENER): space multiplier = FLOOR × SPACE; a system
+  multiplier m stands for m equal systems whose zones have multipliers multiple of m
+  (here one system m times bigger); capTotRef_FCP = FCP means sensible and latent grow
+  in proportion to the part load (sensible) factor, as DX_unit does.
+- Next: phase C (comparison with HULC and the Guía examples; example V, floor P04: its
+  ducted unit SIS4 at full capacity in January mornings, zones at 14-15 °C), hourly mains
+  water, radiant floor with zone multiplier, IDF importer (phase 1).
+
+## Where things stood (2026-12-10, end of the day): 0.13.0 released
 
 - **v0.13.0**, branch `release/0.13.0`: version in pyproject/uv.lock, CITATION, release
   notes, index. Then: PyPI (the user), GitHub release `v0.13.0`, Zenodo DOI in CITATION.
