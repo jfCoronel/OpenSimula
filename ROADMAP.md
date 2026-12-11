@@ -45,8 +45,8 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 
 ## Where things stand (2026-12-11, evening): 0.13.2 released
 
-- **v0.13.2**, branch `release/0.13.2`: version, CITATION, notes, index. Then: PyPI (the
-  user), Zenodo DOI in CITATION. PR #115 (CALENER-GT limitation, docs) still open.
+- **v0.13.2** (#120): PyPI (the user, checked), GitHub release `v0.13.2`, Zenodo version
+  DOI 10.5281/zenodo.25085601 in CITATION. #115 (CALENER-GT limitation, docs) merged.
 - Example IV vs HULC (current HULC run, kWh/m²): heating 15.4 / 14.0, cooling 39.3 / 36.5.
   The HULC run of IV with all its intermediate files is in
   `test/data/hulc/local/guia_dbhe2019/..._simulado` (hourly balance per space in
@@ -69,8 +69,9 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 - **Future (noted 2026-12-11, the user's request)**: import the buildings whose systems
   are defined in CALENER-GT (eQuest / DOE-2.2, adapted by the user): HULC exports the
   geometry as DOE-2 INP and stores the DOE-2 systems in a section of the .ctehexml (the
-  rating is issued back in HULC). Documented as a limitation in importers.md. Ask the user
-  for the section and a test file (the examples here have `<directoCALENERGT>NO`).
+  rating is issued back in HULC). Documented as a limitation in importers.md (#115). Test
+  file from the user: `test/data/hulc/local/calenergt/ejemploGT.ctehexml`, systems in the
+  node `<Definicion_Sistema_CALENER_GT>` (DOE-2 BDL in CDATA).
 - Next: phase C (comparison with HULC and the Guía examples; example V, floor P04: its
   ducted unit SIS4 at full capacity in January mornings, zones at 14-15 °C), hourly mains
   water, radiant floor with zone multiplier, IDF importer (phase 1).
