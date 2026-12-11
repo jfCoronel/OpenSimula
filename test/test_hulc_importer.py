@@ -117,3 +117,41 @@ def test_shadow_difference_with_invalid_geometry():
     assert not bowtie.is_valid
     result = _difference(square, bowtie)
     assert result.is_valid and 0 < result.area < square.area
+
+
+def test_indicators_of_the_rating():
+    """The indicators of the rating of HULC: area of the habitable spaces, hours outside
+    setpoint of the conditioned ones (1 K), limits of the climate zone and use."""
+    from opensimula.importers.hulc.importer import indicator_components
+
+    types = {"A": "CONDITIONED", "B": "UNCONDITIONED", "C": "UNHABITED"}
+    energy, comfort, cte = indicator_components(
+        types, {"zonaClimatica": "α3", "provincia": "Santa Cruz de Tenerife", "tipoUso": "Residencial"})
+    assert energy["zones"] == ["A", "B"] and energy["conversion_factors"] == "CANARIAS"
+    assert comfort["zones"] == ["A"] and comfort["tolerance"] == 1
+    assert cte["climate_zone"] == "alpha3" and cte["building_use"] == "RESIDENTIAL_PRIVATE"
+    assert cte["energy_indicators"] == "energy" and cte["comfort_indicators"] == "comfort"
+    _, _, cte = indicator_components(types, {"zonaClimatica": "D3", "provincia": "Madrid",
+                                             "tipoUso": "I_Media-8h-Acondicionado"})
+    assert cte["building_use"] == "OTHER"
+
+
+@needs_catalogue
+@needs_weather
+def test_indicators_of_the_test_building():
+    project, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, weather_file=str(WEATHER), systems="HULC")
+    types = {c["type"]: c for c in project["components"]}
+    assert types["Energy_indicators"]["zones"] == ["P02_E01", "P02_E02", "P02_E03", "P02_E04", "P02_E05"]
+    assert types["CTE_compliance"]["climate_zone"] == "D3" and types["CTE_compliance"]["building_use"] == "OTHER"
+    sim = osm.Simulation()
+    sim.console_print = False
+    pro = sim.new_project("p")
+    pro.read_dict(project)
+    assert not [m.text for m in sim.message_list() if m.level in ("ERROR", "WARNING")]
+    pro.parameter("initial_time").value = "15/01/2001 00:00:00"
+    pro.parameter("n_time_steps").value = 48
+    pro.simulate(progress=lambda i, n: None)
+    checks = pro.component("cte").report().checks
+    assert checks.loc["C_ep,nren (HE0 3.1)", "value"] > 0
+    project, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, indicators=False)
+    assert not [c for c in project["components"] if c["type"] == "CTE_compliance"]
