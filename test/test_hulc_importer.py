@@ -134,6 +134,8 @@ def test_indicators_of_the_rating():
     _, _, cte = indicator_components(types, {"zonaClimatica": "D3", "provincia": "Madrid",
                                              "tipoUso": "I_Media-8h-Acondicionado"})
     assert cte["building_use"] == "OTHER"
+    _, _, cte = indicator_components(types, {"zonaClimatica": "alfa3"})  # as HULC writes it
+    assert cte["climate_zone"] == "alpha3"
 
 
 @needs_catalogue

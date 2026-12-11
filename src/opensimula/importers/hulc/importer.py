@@ -84,6 +84,8 @@ def indicator_components(space_types, general_data):
     residential = str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial")
     province = str(general_data.get("provincia", "")).strip().lower()
     zone = str(general_data.get("zonaClimatica", "")).strip().replace("α", "alpha")
+    if zone.lower().startswith("alfa"):  # HULC writes "alfa3"
+        zone = "alpha" + zone[4:]
     return [
         {"type": "Energy_indicators", "name": "energy",
          "description": "Energy of the building (HULC rating): habitable spaces",
