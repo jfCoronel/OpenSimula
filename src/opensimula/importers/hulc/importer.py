@@ -6,6 +6,7 @@ Based on the HULC importer written by Emilio Argüeso Camacho for his final degr
 project (TFG) at the Universidad de Sevilla.
 """
 
+import re
 import copy
 import math
 import os
@@ -187,6 +188,16 @@ def _unique_objects(objects):
         seen[key] = obj
         unique.append(obj)
     return unique
+
+
+def _layer_thickness(material, thickness):
+    """Thickness of a layer as HULC counts it for the net height of the spaces: the
+    air chambers (resistances, the layer brings a nominal thickness) with the
+    thickness of their name ("... 2 cm")."""
+    m = re.search(r"c[aá]mara de aire.*?(\d+(?:[.,]\d+)?)\s*cm", str(material), re.IGNORECASE)
+    if m:
+        return float(m.group(1).replace(",", ".")) / 100
+    return thickness
 
 
 def read_ctehexml(path, project_name=None, catalogue=None,
@@ -518,7 +529,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         # REAL thickness of the perimeter wall instead of the OpenSimula
         # default (0.3 m).
         construction_thicknesses = {
-            c["name"]: round(sum(c.get("thicknesses", [])), 4)
+            c["name"]: round(sum(_layer_thickness(m, t) for m, t in
+                                 zip(c.get("materials", []), c["thicknesses"])), 4)
             for c in constructions if c.get("thicknesses")
         }
 
@@ -577,7 +589,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             system_conditions=sys_conditions,
             system_conditions_by_space=sys_by_space,
             include_unconditioned=include_unconditioned,
-            construction_thicknesses=construction_thicknesses)
+            construction_thicknesses=construction_thicknesses,
+            seasons=str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial"))
 
         # UNDERGROUND surfaces refer to a construction with the unique name
         # "<base>__<surface>". Those copies are created from the base

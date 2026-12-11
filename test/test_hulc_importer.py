@@ -157,3 +157,61 @@ def test_indicators_of_the_test_building():
     assert checks.loc["C_ep,nren (HE0 3.1)", "value"] > 0
     project, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, indicators=False)
     assert not [c for c in project["components"] if c["type"] == "CTE_compliance"]
+
+
+GUIDE_IV = (LOCAL / "guia_dbhe2019" / "Guia_Ejemplos_DBHE2019_IV_Local_comercial"
+            / "Guia_Ejemplos_DBHE2019_IV_Local_comercial.ctehexml")
+
+
+def test_layer_thickness_of_air_chambers():
+    """HULC counts the air chambers with the thickness of their name for the net
+    height (the layer brings a nominal one)."""
+    from opensimula.importers.hulc.importer import _layer_thickness
+    assert _layer_thickness("Cámara de aire ligeramente ventilada horizontal 2 cm", 0.05) == 0.02
+    assert _layer_thickness("Camara de aire sin ventilar vertical 10 cm", 0.05) == 0.1
+    assert _layer_thickness("MW Lana mineral [0.031 W/[mK]]", 0.06) == 0.06
+
+
+def test_ceiling_thickness():
+    """Own ceilings first (slabs before roofs), then the floors of the space above."""
+    from opensimula.importers.hulc.geometry import _ceiling_thickness
+    t = {"slab": 0.47, "roof": 0.545, "upper": 0.49}
+    slab = {"tipo_hulc": "INTERIOR-WALL", "construccion": "slab", "location": "TOP"}
+    roof = {"tipo_hulc": "ROOF", "construccion": "roof", "localizacion": "explicita", "tilt": 0}
+    a = {"nombre": "a", "superficies": [slab, roof]}
+    b = {"nombre": "b", "superficies": [roof]}
+    c = {"nombre": "c", "superficies": []}
+    d = {"nombre": "d", "superficies": [{"tipo_hulc": "INTERIOR-WALL", "construccion": "upper",
+                                         "location": "BOTTOM", "vecino": "c"}]}
+    floors = [{"espacios": [a, b, c, d]}]
+    assert _ceiling_thickness(a, floors, t) == 0.47
+    assert _ceiling_thickness(b, floors, t) == 0.545
+    assert _ceiling_thickness(c, floors, t) == 0.49
+    assert _ceiling_thickness(d, floors, t) == 0.0
+
+
+@needs_catalogue
+@pytest.mark.skipif(not GUIDE_IV.is_file(), reason="no example IV of the DB-HE guide")
+def test_operation_of_a_tertiary_building():
+    """Example IV of the DB-HE guide (shop and gym, HULC): the ventilation per m² of
+    floor gives the AIR-CHANGES/HR of the input HULC simulates, with the INF-SCHEDULE
+    and only when occupied; lighting with the power of each space; setpoints all the
+    year; partitions with the interior convective coefficient."""
+    p, _ = read_ctehexml(str(GUIDE_IV), catalogue=CATALOGUE, systems="IDEAL")
+    types = {c["name"]: c for c in p["components"] if c["type"] == "Space_type"}
+    spaces = {c["name"]: types[c["spaces_type"]] for c in p["components"] if c["type"] == "Space"}
+    hulc_ach = {"P01_E01": 3.563452, "P01_E03": 4.594059, "P01_E04": 3.475247, "P01_E05": 2.376238,
+                "P01_E06": 3.475248, "P01_E07": 3.475247, "P02_E02": 4.082111, "P02_E03": 3.087976,
+                "P02_E04": 4.082111, "P02_E05": 2.111437}
+    for name, ach in hulc_ach.items():
+        vent = spaces[name]["infiltration"].split(" + ")[1]
+        assert float(vent.split("*")[0]) == pytest.approx(ach, rel=1e-5), name
+        assert vent.endswith("*i*(o>0)")
+    assert " + " not in spaces["P01_E02"]["infiltration"]  # AIR-CHANGE: not ventilation
+    assert spaces["P01_E04"]["light_density"] == "3.2*l"
+    assert spaces["P01_E02"]["light_density"] == "0.0*o"  # unhabitable: no lighting
+    systems = [c for c in p["components"] if c["type"] == "HVAC_perfect_system"]
+    assert systems and all(s["heating_setpoint"] == "tc" and s["cooling_setpoint"] == "tr" for s in systems)
+    interior = [c for c in p["components"]
+                if c["type"] == "Building_surface" and c["surface_type"] == "INTERIOR"]
+    assert interior and all(c["h_cv"] == [2, 2] for c in interior)

@@ -71,6 +71,22 @@ pro.simulate()
 each kind and the elements taken from the catalogue. By default (`systems="IDEAL"`) the
 conditioned spaces get ideal loads systems, so the result is the demand of the building.
 
+The operation follows the rules of the HULC simulation:
+
+- **Ventilation of the tertiary uses** (conditions with `INF-METHOD = CRACK-AIR-CHANGE`):
+  `INF-FLOW/AREA` is a flow of outdoor air in m³/h per m² of floor, with the `INF-SCHEDULE`
+  and only while the space is occupied (its occupancy above 0). As HULC, it is converted to
+  air changes with the net height of the space (its height minus the thickness of its
+  ceiling, the air chambers with the thickness of their name) and applied to its gross
+  volume. It is added to the infiltration of the space type, in a space type for each net
+  height (`<use>_h<net height>`).
+- **Lighting of the tertiary buildings**: the installed power of each space (`POWER`, W/m²)
+  with the lighting schedule of its use (`<use>_L<power>`), except in the uses without
+  lighting (unhabitable spaces).
+- **Seasons**: in residential buildings heating only in the heating season and cooling only
+  out of it (`SEASON-SCH`); tertiary buildings can heat and cool all the year.
+- **Partitions**: interior convective coefficient of 2 W/m²K on both sides.
+
 ### Systems
 
 With `systems="HULC"` (`--systems HULC`) the systems of the HULC project are converted to
