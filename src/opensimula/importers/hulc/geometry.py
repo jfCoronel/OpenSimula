@@ -478,6 +478,135 @@ def _explicit_surface_to_opensimula(x, y, z_world, azimuth_hulc,
     return _world_to_opensimula(verts, normal)
 
 
+def shade_to_component(name, vertices, building):
+    """A BUILDING-SHADE of HULC (a flat polygon given by its vertices V1, V2, ... in
+    the coordinates of the building) as a Solar_surface that casts shadows.
+
+    The plane is the one of the vertices; its normal is taken upwards (or towards
+    the south for vertical planes, a shade casts shadows on both sides). The local
+    axes are those of OpenSimula (x horizontal, y = normal × x) with the origin in
+    the first vertex.
+
+    Args:
+        name (str): Name of the shade.
+        vertices (list[list[float]]): Vertices [x, y, z] (m), at least 3.
+        building (str): Name of the Building component.
+
+    Returns:
+        dict | None: The Solar_surface, or None if the vertices do not make a
+        polygon (fewer than 3 or no area).
+    """
+    pts = [tuple(float(c) for c in v) for v in vertices]
+    if len(pts) < 3:
+        return None
+    # Newell's normal
+    nx = ny = nz = 0.0
+    for i, (x0, y0, z0) in enumerate(pts):
+        x1, y1, z1 = pts[(i + 1) % len(pts)]
+        nx += (y0 - y1) * (z0 + z1)
+        ny += (z0 - z1) * (x0 + x1)
+        nz += (x0 - x1) * (y0 + y1)
+    norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if norm < 1e-9:
+        return None
+    nx, ny, nz = nx / norm, ny / norm, nz / norm
+    if nz < -1e-9 or (abs(nz) <= 1e-9 and (ny > 1e-9 or (abs(ny) <= 1e-9 and nx < 0))):
+        nx, ny, nz = -nx, -ny, -nz
+    altitude = math.degrees(math.asin(max(-1.0, min(1.0, nz))))
+    if abs(nz) > 1 - 1e-9:
+        azimuth = 0.0
+    else:
+        # normal = (cos(alt) sin(az), -cos(alt) cos(az), sin(alt))
+        azimuth = math.degrees(math.atan2(nx, -ny))
+    az, alt = math.radians(azimuth), math.radians(altitude)
+    normal = (math.cos(alt) * math.sin(az), -math.cos(alt) * math.cos(az), math.sin(alt))
+    x_axis = (math.cos(az), math.sin(az), 0.0)
+    y_axis = (normal[1] * x_axis[2] - normal[2] * x_axis[1],
+              normal[2] * x_axis[0] - normal[0] * x_axis[2],
+              normal[0] * x_axis[1] - normal[1] * x_axis[0])
+    o = pts[0]
+    xs, ys = [], []
+    for p in pts:
+        d = (p[0] - o[0], p[1] - o[1], p[2] - o[2])
+        xs.append(round(sum(a * b for a, b in zip(d, x_axis)), 4))
+        ys.append(round(sum(a * b for a, b in zip(d, y_axis)), 4))
+    signed = sum(xs[i] * ys[(i + 1) % len(xs)] - xs[(i + 1) % len(xs)] * ys[i]
+                 for i in range(len(xs))) / 2
+    if abs(signed) < 1e-6:
+        return None
+    return {
+        "type": "Solar_surface",
+        "name": name,
+        "building": building,
+        "ref_point": [round(c, 4) for c in o],
+        "azimuth": round(((azimuth + 180.0) % 360.0) - 180.0, 4),
+        "altitude": round(altitude, 4),
+        "shape": "POLYGON",
+        "x_polygon": xs,
+        "y_polygon": ys,
+    }
+
+
+# Overhang and fins of a WINDOW (DOE-2.2 dictionary, WINDOW, Figure 26)
+WINDOW_SHADE_KEYS = (
+    "OVERHANG-A", "OVERHANG-B", "OVERHANG-W", "OVERHANG-D", "OVERHANG-ANGLE",
+    "LEFT-FIN-A", "LEFT-FIN-B", "LEFT-FIN-H", "LEFT-FIN-D",
+    "RIGHT-FIN-A", "RIGHT-FIN-B", "RIGHT-FIN-H", "RIGHT-FIN-D",
+)
+
+
+def window_shade_vertices(wall, window):
+    """3D vertices of the overhang and fins of a HULC window.
+
+    DOE-2 convention (DOE-2.2 dictionary, WINDOW, Figure 26), seen from outside,
+    with the window from (x, y) (lower left corner) to (x + width, y + height) on
+    its wall:
+
+    - Overhang: starts OVERHANG-A to the left of the left side of the window and
+      OVERHANG-B above its top, OVERHANG-W wide and OVERHANG-D deep;
+      OVERHANG-ANGLE is the angle with the window (90 perpendicular, less than 90
+      tilted down). Only with W and D.
+    - Fins: LEFT-FIN-A to the left of the window (RIGHT-FIN-A to the right of
+      it), their top LEFT-FIN-B below the top of the window (above if
+      negative), LEFT-FIN-H high and LEFT-FIN-D deep, perpendicular to the
+      wall. Only with H and D.
+
+    They are attached to the wall: the depths are from its outer face.
+
+    Args:
+        wall (dict): Building_surface of the wall (ref_point, azimuth, altitude in
+            the coordinates of the building).
+        window (dict): Opening data of the importer (x, y, ancho, alto, shades).
+
+    Returns:
+        list[list[list[float]]]: Vertices of each shade (overhang, left fin,
+        right fin, those defined).
+    """
+    p = window.get("shades", {})
+    az = math.radians(wall.get("azimuth", 0.0))
+    alt = math.radians(wall.get("altitude", 0.0))
+    o = np.array(wall.get("ref_point", [0.0, 0.0, 0.0]), dtype=float)
+    n = np.array([math.cos(alt) * math.sin(az), -math.cos(alt) * math.cos(az), math.sin(alt)])
+    ux = np.array([math.cos(az), math.sin(az), 0.0])
+    uy = np.cross(n, ux)
+    point = lambda u, v: o + u * ux + v * uy
+    x, y, w, h = window["x"], window["y"], window["ancho"], window["alto"]
+    shades = []
+    W, D = p.get("OVERHANG-W", 0.0), p.get("OVERHANG-D", 0.0)
+    if W > 0 and D > 0:
+        angle = math.radians(p.get("OVERHANG-ANGLE", 90.0))
+        d = math.sin(angle) * n - math.cos(angle) * uy  # below 90: tilted down
+        a = point(x - p.get("OVERHANG-A", 0.0), y + h + p.get("OVERHANG-B", 0.0))
+        shades.append([a, a + W * ux, a + W * ux + D * d, a + D * d])
+    for side in ("LEFT", "RIGHT"):
+        H, D = p.get(f"{side}-FIN-H", 0.0), p.get(f"{side}-FIN-D", 0.0)
+        if H > 0 and D > 0:
+            u = x - p.get(f"{side}-FIN-A", 0.0) if side == "LEFT" else x + w + p.get(f"{side}-FIN-A", 0.0)
+            top = point(u, y + h - p.get(f"{side}-FIN-B", 0.0))
+            shades.append([top - H * uy, top - H * uy + D * n, top + D * n, top])
+    return [[[float(c) for c in v] for v in s] for s in shades]
+
+
 # ===========================================================================
 # 3. EXTRACTION OF THE GEOMETRY INTO AN INTERMEDIATE STRUCTURE
 # ===========================================================================
@@ -638,6 +767,8 @@ def extract_geometry(roots):
                         # with the facade, overestimating the direct solar
                         # gain of recessed openings.
                         "setback": float(wp.get("SETBACK", 0.0)),
+                        # Overhang and fins of the window (DOE-2 keywords)
+                        "shades": {k: float(wp[k]) for k in WINDOW_SHADE_KEYS if k in wp},
                     })
 
                 space_data["superficies"].append(surface)
@@ -1564,6 +1695,7 @@ def geometry_to_components(floors, building_name="Edificio",
     })
 
     openings = []  # added at the end, after the surfaces
+    shades = []  # overhangs and fins of the windows (Solar_surface)
     type_variants = {}  # Space_types of the spaces (see type_factors)
     space_names = []  # list of (name, type) for the HVAC systems
 
@@ -1974,9 +2106,15 @@ def geometry_to_components(floors, building_name="Edificio",
                         "ref_point": [round(h["x"], 4), round(h["y"], 4)],
                         "setback": h.get("setback", 0.0),
                     })
+                    for k, vertices in enumerate(window_shade_vertices(comp, h)):
+                        shade = shade_to_component(f"{h['nombre']}_shade{k + 1}", vertices,
+                                                   building_name)
+                        if shade is not None:
+                            shades.append(shade)
 
     # The Opening components go at the end: they refer to Building_surface.
     components.extend(openings)
+    components.extend(shades)
 
     # --- Order of "spaces" in horizontal INTERIOR slabs ---
     # Done in a later pass because it needs the levels of ALL the spaces,

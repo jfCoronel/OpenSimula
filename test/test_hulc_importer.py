@@ -161,6 +161,7 @@ def test_indicators_of_the_test_building():
 
 GUIDE_IV = (LOCAL / "guia_dbhe2019" / "Guia_Ejemplos_DBHE2019_IV_Local_comercial"
             / "Guia_Ejemplos_DBHE2019_IV_Local_comercial.ctehexml")
+GUIDE_II = LOCAL / "guia_dbhe2019" / "f1_unifamilar_adosada_simulado" / "f1_unifamilar_adosada.ctehexml"
 
 
 def test_layer_thickness_of_air_chambers():
@@ -230,3 +231,98 @@ def test_movable_shading_of_the_windows():
     assert south["shading_factor"] == "0.08 if 6 <= month <= 9 and E_sol > 300 else 1"
     assert south["glazing"] == types["VENTANA TIPO SUR"]["glazing"]
     assert windows["P02_E05_PE005_V"]["opening_type"] == "VENTANA NORTE (shading 0.49)"
+
+
+def _polygon_3D(shade):
+    from opensimula.visual_3D.Polygon_3D import Polygon_3D
+    return np.array(Polygon_3D("s", shade["ref_point"], shade["azimuth"], shade["altitude"],
+                               list(zip(shade["x_polygon"], shade["y_polygon"]))).polygon3D)
+
+
+def test_building_shade_as_solar_surface():
+    """A BUILDING-SHADE given by its vertices (V1, V2...) or as a rectangle (X, Y, Z,
+    WIDTH, HEIGHT, TILT, AZIMUTH) becomes a Solar_surface with the same vertices."""
+    from opensimula.importers.hulc.geometry import shade_to_component
+    from opensimula.importers.hulc.importer import shade_vertices
+    porch = {"V1": [0, -4.78, 3.9], "V2": [2.16, -4.78, 3.9], "V3": [2.16, -3.78, 3.9],
+             "V4": [0, -3.78, 3.9]}
+    vertices = shade_vertices(porch)
+    shade = shade_to_component("porch", vertices, "building")
+    assert shade["type"] == "Solar_surface" and shade["building"] == "building"
+    assert shade["altitude"] == pytest.approx(90)  # horizontal, facing up
+    assert np.allclose(_polygon_3D(shade), vertices, atol=1e-3)
+    wall = {"V1": [0, 0, 0], "V2": [0, 3.05, 0], "V3": [0, 3.05, 3.14], "V4": [0, 0, 3.14]}
+    shade = shade_to_component("party_wall", shade_vertices(wall), "building")
+    assert shade["altitude"] == pytest.approx(0) and abs(shade["azimuth"]) == pytest.approx(90)
+    assert np.allclose(_polygon_3D(shade), shade_vertices(wall), atol=1e-3)
+    # rectangle facing east (HULC AZIMUTH 90), 2 x 3 m from (1, 2, 0)
+    rect = {"X": 1, "Y": 2, "Z": 0, "WIDTH": 2, "HEIGHT": 3, "TILT": 90, "AZIMUTH": 90}
+    vertices = np.array(shade_vertices(rect))
+    assert np.allclose(vertices[:, 0], 1)  # a vertical plane x = 1
+    assert np.ptp(vertices[:, 1]) == pytest.approx(2) and np.ptp(vertices[:, 2]) == pytest.approx(3)
+    shade = shade_to_component("rect", vertices, "building")
+    assert shade["azimuth"] == pytest.approx(90) and shade["altitude"] == pytest.approx(0)
+    assert shade_to_component("line", [[0, 0, 0], [1, 0, 0], [2, 0, 0]], "b") is None
+    assert shade_vertices({}) == []
+
+
+def test_overhang_and_fins_of_a_window():
+    """DOE-2 overhang and fins (DOE-2.2 dictionary, WINDOW, Figure 26) of a window of a
+    south wall: the overhang at the top of the window (B above it), tilted down below
+    90°; the fins at both sides, their top B below the top of the window (above if
+    negative), all of them from the outer face of the wall."""
+    from opensimula.importers.hulc.geometry import window_shade_vertices
+    wall = {"ref_point": [0, 0, 0], "azimuth": 0, "altitude": 0}  # south: x east, out -y
+    window = {"x": 1, "y": 0.5, "ancho": 2, "alto": 1.5, "shades": {
+        "OVERHANG-A": 0.2, "OVERHANG-B": 0.1, "OVERHANG-W": 2.4, "OVERHANG-D": 0.8,
+        "OVERHANG-ANGLE": 90, "LEFT-FIN-A": 0.1, "LEFT-FIN-B": -0.3, "LEFT-FIN-H": 2.0,
+        "LEFT-FIN-D": 0.5, "RIGHT-FIN-A": 0, "RIGHT-FIN-B": 0, "RIGHT-FIN-H": 1.5,
+        "RIGHT-FIN-D": 0.5}}
+    overhang, left, right = (np.array(s) for s in window_shade_vertices(wall, window))
+    assert np.allclose(overhang[:, 2], 0.5 + 1.5 + 0.1)  # horizontal, 0.1 above the top
+    assert overhang[:, 0].min() == pytest.approx(0.8) and overhang[:, 0].max() == pytest.approx(3.2)
+    assert overhang[:, 1].min() == pytest.approx(-0.8) and overhang[:, 1].max() == pytest.approx(0)
+    assert np.allclose(left[:, 0], 0.9)  # 0.1 to the left of the window
+    assert left[:, 2].max() == pytest.approx(2.0 + 0.3) and np.ptp(left[:, 2]) == pytest.approx(2.0)
+    assert np.allclose(right[:, 0], 3.0) and right[:, 2].min() == pytest.approx(0.5)
+    assert left[:, 1].min() == pytest.approx(-0.5)
+    window["shades"]["OVERHANG-ANGLE"] = 60  # tilted down
+    overhang = np.array(window_shade_vertices(wall, window)[0])
+    assert overhang[:, 2].min() == pytest.approx(2.1 - 0.8 * 0.5)
+    assert window_shade_vertices(wall, {"x": 0, "y": 0, "ancho": 1, "alto": 1}) == []
+
+
+@needs_catalogue
+@pytest.mark.skipif(not GUIDE_IV.is_file(), reason="no example IV of the DB-HE guide")
+def test_shades_and_official_time_of_example_IV():
+    """The porch over the entrance of example IV (BUILDING-SHADE Sombra002) is a
+    Solar_surface; the project uses official time (daylight saving) as HULC."""
+    p, _ = read_ctehexml(str(GUIDE_IV), catalogue=CATALOGUE, systems="IDEAL")
+    shades = [c for c in p["components"] if c["type"] == "Solar_surface"]
+    assert [s["name"] for s in shades] == ["Sombra002"]
+    assert np.allclose(_polygon_3D(shades[0]), [[0, -4.78, 3.9], [2.162471, -4.78, 3.9],
+                                                [2.162471, -3.77922, 3.9], [0, -3.779212, 3.9]],
+                       atol=1e-3)
+    assert p["daylight_saving"] is True
+    assert p["daylight_saving_start_time"] == "25/03/2001 02:00:00"
+
+
+@needs_catalogue
+@pytest.mark.skipif(not GUIDE_II.is_file(), reason="no example II of the DB-HE guide")
+def test_shades_of_a_rotated_building():
+    """Example II of the DB-HE guide (terraced house, BUILD-PARAMETERS AZIMUTH 180): the
+    shades (neighbouring houses) turn with the building, and the loggias get their
+    overhangs and fins."""
+    p, _ = read_ctehexml(str(GUIDE_II), catalogue=CATALOGUE, systems="IDEAL")
+    comps = {c["name"]: c for c in p["components"]}
+    shades = [c for c in p["components"] if c["type"] == "Solar_surface"]
+    assert sum(not s["name"].endswith(("_shade1", "_shade2", "_shade3")) for s in shades) == 13
+    loggia = [s for s in shades if s["name"].startswith("P04_E01_PE009_V_shade")]
+    assert len(loggia) == 3  # overhang and two fins
+    # Sombra002: V1 (0, 0, 0) ... rotated 180° about the origin
+    assert np.allclose(_polygon_3D(comps["Sombra002"]),
+                       [[0, 0, 0], [0, -3.05002, 0], [0, -3.05002, 3.14], [0, 0, 3.14]], atol=1e-3)
+    # the overhang of the loggia is at the top of its window, in front of its wall
+    wall = comps[comps["P04_E01_PE009_V"]["surface"]]
+    overhang = _polygon_3D(loggia[0])
+    assert np.allclose(overhang[:, 2], wall["ref_point"][2] + 2.5)
