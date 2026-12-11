@@ -103,7 +103,6 @@ Details of the water systems:
   (`cte.mains_temperatures()`); HULC uses hourly values. The solar
   contribution (`porcentajeES`, by month if given) is the `solar_fraction` of the demand:
   it does not reach the plant and is renewable energy.
-- The multiplier of a system multiplies its generators, tank and DHW demands.
 
 Details of the ducted units:
 
@@ -117,10 +116,22 @@ Details of the ducted units:
   (`enfriamientoGratuito`) as the economizer by temperature or enthalpy; the heat recovery
   (`recuperacionCalor`, `eficienciaRecuperador`) as a `Heat_recovery` of that sensible
   effectiveness with partial bypass towards the setpoint.
-- The equipment is a `DX_unit` as that of the single zone units; the curve of the cooling
-  capacity with the part load (`capTotRef_FCP`) is not applied (warning if it is not 1).
-- The multiplier of the system is not applied (warning).
+- The equipment is a `DX_unit` as that of the single zone units.
 - A unit with terminal units of other types is not converted.
+
+Air-to-air units (single zone and ducted): the part load factor is that of the sensible
+load, and the latent load of the `DX_unit` grows with it (the total load is proportional
+to it), as the default curve `capTotRef_FCP` = FCP of HULC; another curve is not applied
+(warning).
+
+**Multipliers.** The multiplier of a space is that of its floor (`MULTIPLIER` of the FLOOR)
+times its own: the `multiplier` of the `Space`, simulated once for its N equal spaces. The
+multiplier m of a system (`multiplicador`) stands for m equal systems, each one serving its
+zones, whose multipliers should be multiples of m (warning otherwise): it becomes one
+system m times bigger (capacities, powers and air flows of its units, its generators,
+tank, terminal units and DHW demands), the same at the same part load. For example, a
+system ×2 for spaces ×4: one system twice as big for spaces with multiplier 4 (two systems
+with two equal spaces each).
 
 A system is converted only if all the systems that serve its zones can be converted; otherwise those zones keep
 their ideal loads system and `report["systems"]` lists them (`pending`) and the systems
