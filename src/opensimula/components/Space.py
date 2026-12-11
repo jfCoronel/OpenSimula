@@ -111,13 +111,15 @@ class Space(Thermal_zone):
                     self.surfaces.append(surface)
                     self.sides.append(1)
             elif surface_type == "INTERIOR":
+                # Both sides in the same space (e.g. a party wall or an adiabatic
+                # partition of the importers): the two sides are surfaces of the space
                 if surface.get_space(0) == self:
                     self.surfaces.append(surface)
                     self.sides.append(0)
                     for opening in surface.openings:
                         self.surfaces.append(opening)
                         self.sides.append(0)
-                elif surface.get_space(1) == self:
+                if surface.get_space(1) == self:
                     self.surfaces.append(surface)
                     self.sides.append(1)
                     for opening in surface.openings:
