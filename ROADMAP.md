@@ -58,6 +58,15 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   buildings over occupied hours; window U with shutters (building matrices by state);
   PV; CALENER-GT systems.
 
+- **Future (the user's request, 2026-12-11): solar panels in the 3D environment.**
+  `Solar_collector` (and the future PV panels) only take `area`, `tilt` and `azimuth`, so
+  the shadows of the building on the panels and of the panels on the building cannot be
+  computed. Most of it is already in `Solar_surface` (rectangle or polygon in the 3D
+  environment, `cast_shadows`, `calculate_solar_radiation` with `E_dir` / `E_dif` with
+  shadows): give the panels an optional `Solar_surface` from which they take the area,
+  the orientation and the irradiance (with its shadows), and which casts their shadows on
+  the building; keep the area + orientation option. Design it together with PV.
+
 ## Where things stood (2026-12-11): 0.13.1 released
 
 - **v0.13.1**, branch `release/0.13.1`: version, CITATION, notes, index. Then: PyPI (the
