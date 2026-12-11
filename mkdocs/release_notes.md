@@ -6,6 +6,7 @@ This is the list of changes to opensimula between each release. For full details
 
 #### New
 
+- **Zone multiplier**: `multiplier` of `Space` and `Load_space`, the number of equal zones it stands for (e.g. the same dwelling on several floors). The zone is simulated once and its systems serve the N of them (they see N times its loads, each one gets 1/N of their air and heat); the indicators count N times its area and zone-hours. A system N times bigger gives the same temperatures as the system of one zone. Not with radiant floors yet.
 - **Ducted units of HULC projects** (`SIS_Conductos`, `SIS_Conductos2`) as an `HVAC_DX_system` for several zones: the air of each zone in proportion to its outlets, the thermostat in the control zone (or the return air without one), outdoor air, free cooling and heat recovery. See [Importing projects](importers.md).
 
 #### Fixed

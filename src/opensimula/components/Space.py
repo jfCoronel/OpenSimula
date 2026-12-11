@@ -1,6 +1,6 @@
 from opensimula.components.Thermal_zone import Thermal_zone
 from opensimula.Message import Message
-from opensimula.Parameters import Parameter_component, Parameter_float
+from opensimula.Parameters import Parameter_component, Parameter_float, Parameter_int
 from opensimula.Variable import Variable
 import numpy as np
 import psychrolib as sicro
@@ -27,6 +27,7 @@ class Space(Thermal_zone):
         )
         self.add_parameter(Parameter_component("building", "not_defined", ["Building"]))
         self.add_parameter(Parameter_float("floor_area", 1, "m²", min=0.0))
+        self.add_parameter(Parameter_int("multiplier", 1, min=1))
         self.add_parameter(Parameter_float("volume", 1, "m³", min=0.0))
         self.add_parameter(Parameter_float("furniture_weight", 10, "kg/m²", min=0.0))
         self.add_parameter(Parameter_float("convergence_DT", 0.01, "°C", min=0.0))

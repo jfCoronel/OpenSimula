@@ -530,8 +530,9 @@ class Building(Component):
         sources = []
         for j, space in enumerate(self.spaces):
             for Q, distribution in space.radiant_systems.values():
-                if Q != 0:
-                    sources.append((j, Q, self.radiant_response(space, distribution)))
+                if Q != 0:  # to one of the N equal spaces of a multiplier
+                    sources.append((j, Q / space.multiplier(),
+                                    self.radiant_response(space, distribution)))
         return sources
 
     # _______________ heat source planes (active layers) _______________

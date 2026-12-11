@@ -2,6 +2,7 @@ from opensimula.components.Thermal_zone import Thermal_zone
 from opensimula.Message import Message
 from opensimula.Parameters import (
     Parameter_float,
+    Parameter_int,
     Parameter_math_exp,
     Parameter_options,
     Parameter_variable_list,
@@ -56,6 +57,7 @@ class Load_space(Thermal_zone):
         self.add_parameter(Parameter_math_exp("load_infiltration", "0.5", "1/h"))
         self.add_parameter(Parameter_math_exp("infiltration", "0.5", "1/h"))
         self.add_parameter(Parameter_float("floor_area", 100, "m²", min=0.001))
+        self.add_parameter(Parameter_int("multiplier", 1, min=1))
         self.add_parameter(Parameter_float("height", 2.7, "m", min=0.001))
         self.add_parameter(
             Parameter_options("construction", "MEDIUM", list(CONSTRUCTIONS) + ["CUSTOM"])
@@ -194,7 +196,7 @@ class Load_space(Thermal_zone):
         self._calculate_system_heat_(time_index)
         theta = self._T - self._T_ref
         # radiant heat of the systems: to the thermal mass
-        Q_radiant = sum(Q for Q, _ in self.radiant_systems.values())
+        Q_radiant = sum(Q for Q, _ in self.radiant_systems.values()) / self.multiplier()
         theta_m = self._a + self._b * theta + Q_radiant / self._D
         self._theta_pre = theta
         self._theta_m_pre = theta_m

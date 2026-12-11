@@ -130,11 +130,12 @@ class Energy_indicators(Component):
         return zones
 
     def reference_area(self):
-        """Reference area (m²): the parameter, or the floor area of the zones if 0."""
+        """Reference area (m²): the parameter, or the floor area of the zones if 0 (times
+        their multipliers)."""
         area = self.parameter("reference_area").value
         if area > 0:
             return area
-        return sum(z.parameter("floor_area").value for z in self._zones())
+        return sum(z.total_floor_area() for z in self._zones())
 
     def factors(self):
         """Conversion factors used: {carrier: (fp_ren, fp_nren, kg CO2 per kWh)}."""
