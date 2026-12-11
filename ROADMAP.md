@@ -41,9 +41,32 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   DB-HE guide with the HULC output files): interior surfaces with the same space on both
   sides (#117), HULC indicators of the rating (#116), operation of tertiary buildings
   (#118), movable shading of the openings, solar factor (#119). **Released 2026-12-11**.
+- **0.13.3**: windows compared hour by hour with HULC: MET weather read as hour ending
+  and setback within ±180° (#123, core), HULC building shades, overhangs and fins of the
+  windows and official time (#124). **Released 2026-12-11**.
 - IDF importer (phase 1) after HULC.
 
-## Where things stand (2026-12-11, evening): 0.13.2 released
+## Where things stand (2026-12-11, night): 0.13.3 released
+
+- **v0.13.3**, branch `release/0.13.3`: version, CITATION, notes, index. Then: PyPI (the
+  user), Zenodo DOI in CITATION.
+- Example IV vs HULC (IDEAL, kWh/m², HULC 14.0 / 36.5): before 0.13.3 13.8 / 37.6; with
+  official time, MET fix and the porch 16.0 / 31.4: the agreement of 0.13.2 was partly
+  compensation (diffuse radiation above HULC, north windows with the setback bug).
+- HULC runs with all their files (`..._simulado` folders in
+  `test/data/hulc/local/guia_dbhe2019/`) of examples II, III, IV and V. Hourly window
+  data in `ResultadosHorarios/<window>_V.txt`; `GananciasSolares.txt` = July irradiation
+  per window by stages (unshaded, building shades, own overhang/fins, movable shading).
+- Open differences on the windows (to settle with small HULC test cases, the user runs
+  them modifying a small case): diffuse on vertical windows (HULC below isotropic + ground
+  0.2), direct with the sun very low (OpenSimula higher), a suspected HULC issue (example
+  II P03_E02_PE014_V: an overhang without fins almost ignored), to report to its authors.
+- Next (phase C): HULC base infiltration (0.08–0.3 ach off-hours per space, not wind
+  dependent, not from window INF-COEF: small test cases), walls to unmodelled
+  non-habitable spaces, examples II, III and V against their HULC runs, comfort limit of
+  tertiary buildings over occupied hours; window U with shutters; PV; CALENER-GT systems.
+
+## Where things stood (2026-12-11, evening): 0.13.2 released
 
 - **v0.13.2** (#120): PyPI (the user, checked), GitHub release `v0.13.2`, Zenodo version
   DOI 10.5281/zenodo.25085601 in CITATION. #115 (CALENER-GT limitation, docs) merged.
