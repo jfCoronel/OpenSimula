@@ -2,7 +2,9 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
-### Next version
+### 0.13.2 (December 11, 2026)
+
+Corrections found comparing the HULC importer with HULC (example IV of the DB-HE guide, a shop and gym): interior surfaces with the same space on both sides (core), the operation of the tertiary buildings and the movable shading of the windows; also the indicators of the rating in the imported projects. Projects of 0.13.1 run unchanged; their results change where they have interior surfaces with the same space on both sides (see Fixed).
 
 #### New
 
