@@ -2,7 +2,9 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
-### 0.13.3 (unreleased)
+### 0.13.3 (December 11, 2026)
+
+Corrections found comparing the windows of HULC projects with HULC hour by hour: the MET weather files (the CTE climates) are read half an hour later, as they are (core), the setback of the openings on north facades, and the HULC importer gets the shades of the building, the overhangs and fins of the windows and the official time. Projects of 0.13.2 run unchanged; their results change if they use MET weather files (all the hours move half an hour) or openings with setback on facades facing away from the south.
 
 #### Fixed
 
