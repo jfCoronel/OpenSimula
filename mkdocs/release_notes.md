@@ -8,9 +8,11 @@ This is the list of changes to opensimula between each release. For full details
 
 - **Zone multiplier**: `multiplier` of `Space` and `Load_space`, the number of equal zones it stands for (e.g. the same dwelling on several floors). The zone is simulated once and its systems serve the N of them (they see N times its loads, each one gets 1/N of their air and heat); the indicators count N times its area and zone-hours. A system N times bigger gives the same temperatures as the system of one zone. Not with radiant floors yet.
 - **Ducted units of HULC projects** (`SIS_Conductos`, `SIS_Conductos2`) as an `HVAC_DX_system` for several zones: the air of each zone in proportion to its outlets, the thermostat in the control zone (or the return air without one), outdoor air, free cooling and heat recovery. See [Importing projects](importers.md).
+- HULC importer: multipliers. Spaces get the multiplier of their floor times their own (they were imported once, without it); a system with a multiplier becomes one system that many times bigger (all its equipment), serving its zones with their multipliers (warning if they are not multiples of it).
 
 #### Fixed
 
+- HULC importer: no warning for the curve `capTotRef_FCP` = FCP of the air-to-air units (the total load proportional to the part load, as the `DX_unit`), only for other curves.
 - HULC importer: a system that cannot be converted is reported with its reason (it was reported as blocked by itself).
 - `HVAC_DX_system`: the `state` of heating was swapped (1 at maximum capacity, 2 below it); now 1 is heating and 2 heating at maximum capacity, as documented and as in cooling. Only the flag changes, not the energy.
 

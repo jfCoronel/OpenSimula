@@ -143,10 +143,11 @@ def curve_expression(curve, rename=None):
 class _Converter:
     """Systems of one file, with its curves and the ideal control of each zone."""
 
-    def __init__(self, xml_text, zone_controls, mains_monthly=None):
+    def __init__(self, xml_text, zone_controls, mains_monthly=None, zone_multipliers=None):
         self.curves = parse_curves(xml_text)
         self.mains_monthly = mains_monthly
         self.zone_controls = zone_controls
+        self.zone_multipliers = zone_multipliers or {}
         self.components = []
         self.served = {}  # zone -> system name
         self.services = {}  # zone -> {"HEATING", "COOLING"} given by its systems
@@ -173,6 +174,18 @@ class _Converter:
             return True
         terms = [(c, e) for c, e in zip(curve["coefficients"], curve["exponents"]) if c != 0]
         return len(terms) == 1 and abs(terms[0][0] - 1) < 1e-9 and not any(terms[0][1])
+
+    def is_proportional(self, element, tag):
+        """True if the curve is missing or the part load itself (capTotRef_FCP = FCP: the
+        total load, sensible and latent, proportional to the part load factor, of
+        sensible load; as the DX_unit, whose latent load is F_load times the latent
+        capacity)."""
+        name = _text(element, tag)
+        curve = self.curves.get(name) if name else None
+        if curve is None:
+            return True
+        terms = [(c, e) for c, e in zip(curve["coefficients"], curve["exponents"]) if c != 0]
+        return len(terms) == 1 and abs(terms[0][0] - 1) < 1e-9 and tuple(terms[0][1]) == (1,)
 
     def unique(self, name):
         """A name not used yet by the systems (HULC repeats e.g. "SIS")."""
@@ -214,9 +227,26 @@ class _Converter:
                 ideal.get("cooling_setpoint", "25"), ideal.get("system_on_off", "1"))
 
     def multiplier(self, system):
+        """Multiplier of a system: that number of equal systems, each one serving its
+        zones, whose multipliers (FLOOR × SPACE) should be multiples of it. Here one
+        system m times bigger (equipment scaled), serving the zones with their
+        multipliers: the same at the same part load.
+
+        Returns:
+            int: the multiplier (1 if it is not a whole number >= 1).
+        """
+        name = system.get("nombre")
         value = _float(system, "multiplicador", 1.0)
-        if value != 1:
-            self.warnings.append(f"{system.get('nombre')}: multiplier {value:g} not applied")
+        if value < 1 or value != round(value):
+            self.warnings.append(f"{name}: multiplier {value:g} not applied")
+            return 1
+        m = int(value)
+        for zone in sorted(_zones(system)):
+            n = self.zone_multipliers.get(zone, 1)
+            if n % m:
+                self.warnings.append(f"{name}: multiplier {m}, but its zone {zone} has "
+                                     f"multiplier {n} (not a multiple)")
+        return m
 
     # ______________ SIS_Autonomo, SIS_Autonomo2: multisplit / VRF ______________
 
@@ -227,7 +257,7 @@ class _Converter:
         if outdoor is None or not units:
             self.skipped.append((name, system.tag, "no outdoor unit or no indoor units"))
             return
-        self.multiplier(system)
+        m = self.multiplier(system)
         name = self.unique(name)
         services = _services(outdoor, "capTotRefNom", "capCalNom")
         outdoor_name = self.child(name, outdoor)
@@ -235,14 +265,14 @@ class _Converter:
             "type": "MDX_outdoor_unit",
             "name": outdoor_name,
             "description": f"HULC {outdoor.get('nombre')} ({_text(outdoor, 'nombre_usuario', '')})",
-            "nominal_cooling_capacity": 1000 * _float(outdoor, "capTotRefNom"),
-            "nominal_cooling_power": 1000 * _float(outdoor, "conRefNom"),
+            "nominal_cooling_capacity": m * 1000 * _float(outdoor, "capTotRefNom"),
+            "nominal_cooling_power": m * 1000 * _float(outdoor, "conRefNom"),
             "cooling_capacity_expression": self.curve(outdoor, "capTotRef_T"),
             # conRef_T, conCal_T: factors of the nominal full load power (not of the EIR)
             "cooling_power_expression": self.curve(outdoor, "conRef_T"),
             "cooling_part_load_expression": self.curve(outdoor, "conRef_FCP", "F_load"),
-            "nominal_heating_capacity": 1000 * _float(outdoor, "capCalNom"),
-            "nominal_heating_power": 1000 * _float(outdoor, "conCalNom"),
+            "nominal_heating_capacity": m * 1000 * _float(outdoor, "capCalNom"),
+            "nominal_heating_power": m * 1000 * _float(outdoor, "conCalNom"),
             "heating_capacity_expression": self.curve(outdoor, "capCal_T"),
             "heating_power_expression": self.curve(outdoor, "conCal_T"),
             "heating_part_load_expression": self.curve(outdoor, "conCal_FCP", "F_load"),
@@ -254,7 +284,7 @@ class _Converter:
         variables, heating, cooling, on_off = [], [], [], []
         for unit in units:
             zone = _text(unit, "zona", "")
-            n = _float(unit, "multiplicador", 1.0)
+            n = m * _float(unit, "multiplicador", 1.0)
             unit_name = self.child(name, unit)
             self.components.append({
                 "type": "MDX_indoor_unit",
@@ -300,12 +330,13 @@ class _Converter:
         if equipment is None or not zone:
             self.skipped.append((name, system.tag, "no air-to-air equipment or no zone"))
             return
+        m = self.multiplier(system)
         name = self.unique(name)
         unit_name = self.child(name, equipment)
-        air_flow = _float(equipment, "vImpulsionNom") / 3600
-        self.components.append(self.dx_unit(equipment, unit_name, air_flow))
+        air_flow = m * _float(equipment, "vImpulsionNom") / 3600
+        self.components.append(self.dx_unit(equipment, unit_name, air_flow, m))
         variables, heating, cooling, on_off = self.control(zone)
-        outdoor_air = _float(system, "vVentilacion") / 3600
+        outdoor_air = m * _float(system, "vVentilacion") / 3600
         self.components.append({
             "type": "HVAC_DX_system",
             "name": name,
@@ -321,25 +352,27 @@ class _Converter:
         })
         self.serve(zone, name, *_services(equipment, "capTotRefNom", "capCalNom"))
 
-    def dx_unit(self, equipment, unit_name, air_flow):
-        """DX_unit of an air-to-air equipment (EQ_ED_AireAire_BDC, EQ_ED_AireAire_SF)."""
-        if not self.is_one(equipment, "capTotRef_FCP"):
-            self.warnings.append(f"{unit_name}: curve capTotRef_FCP not applied")
+    def dx_unit(self, equipment, unit_name, air_flow, m=1):
+        """DX_unit of an air-to-air equipment (EQ_ED_AireAire_BDC, EQ_ED_AireAire_SF), m
+        equal units (multiplier of the system) as one m times bigger."""
+        if not self.is_proportional(equipment, "capTotRef_FCP"):
+            self.warnings.append(f"{unit_name}: curve capTotRef_FCP not applied (the total "
+                                 "capacity used is proportional to the part load)")
         return {
             "type": "DX_unit",
             "name": unit_name,
             "description": f"HULC {equipment.get('nombre')} ({_text(equipment, 'nombre_usuario', '')})",
             "nominal_air_flow": air_flow,
-            "nominal_total_cooling_capacity": 1000 * _float(equipment, "capTotRefNom"),
-            "nominal_sensible_cooling_capacity": 1000 * _float(equipment, "capSenRefNom"),
-            "nominal_cooling_power": 1000 * _float(equipment, "conRefNom"),
+            "nominal_total_cooling_capacity": m * 1000 * _float(equipment, "capTotRefNom"),
+            "nominal_sensible_cooling_capacity": m * 1000 * _float(equipment, "capSenRefNom"),
+            "nominal_cooling_power": m * 1000 * _float(equipment, "conRefNom"),
             "total_cooling_capacity_expression": self.curve(equipment, "capTotRef_T"),
             "sensible_cooling_capacity_expression": self.curve(equipment, "capSenRef_T"),
             "cooling_power_expression": self.curve(equipment, "conRef_T"),
             # HULC: power at part load over that at full load; DX_unit: factor of the EER
             "EER_expression": f"F_load / max({self.curve(equipment, 'conRef_FCP', 'F_load')}, 1e-6)",
-            "nominal_heating_capacity": 1000 * _float(equipment, "capCalNom"),
-            "nominal_heating_power": 1000 * _float(equipment, "conCalNom"),
+            "nominal_heating_capacity": m * 1000 * _float(equipment, "capCalNom"),
+            "nominal_heating_power": m * 1000 * _float(equipment, "conCalNom"),
             "heating_capacity_expression": self.curve(equipment, "capCal_T"),
             "heating_power_expression": self.curve(equipment, "conCal_T"),
             "COP_expression": f"F_load / max({self.curve(equipment, 'conCal_FCP', 'F_load')}, 1e-6)",
@@ -376,18 +409,18 @@ class _Converter:
         if not zones or total <= 0:
             self.skipped.append((name, system.tag, "supply outlets without air flow"))
             return
-        self.multiplier(system)
+        m = self.multiplier(system)
         name = self.unique(name)
         unit_name = self.child(name, equipment)
-        air_flow = (_float(equipment, "vImpulsionNom") or total) / 3600
-        self.components.append(self.dx_unit(equipment, unit_name, air_flow))
+        air_flow = m * (_float(equipment, "vImpulsionNom") or total) / 3600
+        self.components.append(self.dx_unit(equipment, unit_name, air_flow, m))
         control_zone = _text(system, "zonaControl", "")
         if control_zone and control_zone not in flows:
             self.warnings.append(f"{name}: control zone {control_zone} has no supply outlet: "
                                  "control by the return air")
             control_zone = ""
         variables, heating, cooling, on_off = self.control(control_zone or zones[0])
-        outdoor_air = _float(system, "vVentilacion") / 3600
+        outdoor_air = m * _float(system, "vVentilacion") / 3600
         dx = {
             "type": "HVAC_DX_system",
             "name": name,
@@ -504,16 +537,9 @@ class _Converter:
             self.skipped.append((name, system.tag, "no boiler or heat pump"))
             return
         name = self.unique(name)
-        # multiplier: that number of equal systems (generators, tanks and demands); the
-        # terminal units keep their own multiplier
-        m = _float(system, "multiplicador", 1.0)
-        if m != round(m) or m < 1:
-            self.warnings.append(f"{name}: multiplier {m:g} not applied")
-            m = 1
-        m = int(m)
-        if m > 1 and units:
-            self.warnings.append(f"{name}: multiplier {m} applied to the generators, the tank and "
-                                 "the DHW demands, not to the terminal units")
+        # multiplier: that number of equal systems (generators, tank, terminal units and
+        # demands), as one m times bigger
+        m = self.multiplier(system)
         components, generators = [], []
         for element in equipment:
             eq_name = self.child(name, element)
@@ -553,7 +579,7 @@ class _Converter:
         if units:
             circuit = f"{name}_heating"
             # HULC has no pumps: one without power, with the flow of the radiators
-            capacity = sum(1000 * _float(u, "capNom") * _float(u, "multiplicador", 1.0) for u in units)
+            capacity = m * sum(1000 * _float(u, "capNom") * _float(u, "multiplicador", 1.0) for u in units)
             components.append({"type": "Pump", "name": f"{circuit}_pump",
                                "nominal_water_flow": capacity / (WATER_CP * 10),
                                "nominal_pressure": 0, "nominal_power": 0})
@@ -569,7 +595,7 @@ class _Converter:
                 components.append({
                     "type": "Radiator",
                     "name": radiator,
-                    "nominal_heat_output": 1000 * _float(unit, "capNom") * _float(unit, "multiplicador", 1.0),
+                    "nominal_heat_output": m * 1000 * _float(unit, "capNom") * _float(unit, "multiplicador", 1.0),
                     "nominal_conditions": [heating_T, heating_T - 10, 20],
                     "radiant_fraction": 0,
                 })
@@ -634,7 +660,7 @@ CONVERTERS = {
 }
 
 
-def convert_systems(xml_text, zone_controls, mains_monthly=None):
+def convert_systems(xml_text, zone_controls, mains_monthly=None, zone_multipliers=None):
     """OpenSimula components of the systems of a HULC file that can be converted.
 
     Args:
@@ -644,6 +670,8 @@ def convert_systems(xml_text, zone_controls, mains_monthly=None):
             cooling_setpoint, system_on_off).
         mains_monthly (list, optional): mains water temperature of each month (°C) for
             the DHW demands; None: the annual value of each demand (TRed).
+        zone_multipliers (dict, optional): {zone: multiplier (FLOOR × SPACE)}, to check
+            those of the systems.
 
     Returns:
         dict: "components" (list of component dicts), "served" ({zone: system}),
@@ -664,7 +692,7 @@ def convert_systems(xml_text, zone_controls, mains_monthly=None):
             for zone in _zones(system):
                 not_converted.setdefault(zone, system.get("nombre"))
     while True:
-        converter = _Converter(xml_text, zone_controls, mains_monthly)
+        converter = _Converter(xml_text, zone_controls, mains_monthly, zone_multipliers)
         pending = set(not_converted)
         failed = {}
         for system in systems:

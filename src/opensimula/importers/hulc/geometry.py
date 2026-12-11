@@ -50,6 +50,15 @@ _RE_HEADER = re.compile(r'^(\s*)"([^"]+)"\s*=\s*([A-Z][A-Z0-9\-]*)\s*$')
 _RE_PAIR = re.compile(r'^\s*([A-Za-z0-9_/\-]+)\s*=\s*(.*?)\s*$')
 
 
+def _multiplier(props):
+    """MULTIPLIER of a BDL FLOOR or SPACE (1 if missing or not a whole number >= 1)."""
+    try:
+        value = float(props.get("MULTIPLIER", 1))
+    except (TypeError, ValueError):
+        return 1
+    return int(value) if value >= 1 and value == int(value) else 1
+
+
 def _parse_value(text):
     """Converts the right-hand side of KEY = VALUE into a Python value.
 
@@ -528,6 +537,7 @@ def extract_geometry(roots):
             "nombre": floor["nombre"],
             "z": float(floor["props"].get("Z", 0)),
             "altura": float(floor["props"].get("FLOOR-HEIGHT", 0)),
+            "multiplicador": _multiplier(floor["props"]),
             "espacios": [],
         }
 
@@ -543,6 +553,8 @@ def extract_geometry(roots):
                 # space; see extract_space_conditions().
                 "space_conditions": space["props"].get("SPACE-CONDITIONS", ""),
                 "altura": float(space["props"].get("HEIGHT", floor_data["altura"])),
+                # equal spaces it stands for: MULTIPLIER of the floor times its own
+                "multiplicador": floor_data["multiplicador"] * _multiplier(space["props"]),
                 "poligono": polygon,
                 "superficies": [],
             }
@@ -1524,6 +1536,8 @@ def geometry_to_components(floors, building_name="Edificio",
                 "floor_area": round(area, 4),
                 "volume": round(area * height, 4),
             }
+            if sp.get("multiplicador", 1) != 1:
+                comp_space["multiplier"] = sp["multiplicador"]
             # Real HULC furniture_weight, if there are SPACE-CONDITIONS for this
             # space: FURN-WEIGHT (kg/m² of furniture) x FURN-FRACTION (fraction
             # of the floor covered) = kg/m² of TOTAL floor, as

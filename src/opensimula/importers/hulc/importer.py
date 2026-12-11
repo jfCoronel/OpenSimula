@@ -588,7 +588,9 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             capital = province_capital(general_data.get("provincia", ""))
             altitude = _num(general_data.get("altitud")) if general_data.get("altitud") else None
             mains = mains_temperatures(capital, altitude) if capital else None
-            converted = convert_systems(xml_text, zone_controls, mains)
+            multipliers = {c["name"]: c.get("multiplier", 1) for c in geometry_components
+                           if c.get("type") == "Space"}
+            converted = convert_systems(xml_text, zone_controls, mains, multipliers)
             if capital is None:
                 converted["warnings"].append(
                     f"province {general_data.get('provincia')!r} not in Anejo G: mains water TRed (annual)")

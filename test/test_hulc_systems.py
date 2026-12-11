@@ -336,3 +336,60 @@ def test_ducted_unit_in_the_test_building(tmp_path):
     partial = heating & (np.asarray(system.variable("state").values) == 1)
     heat_sp = np.asarray(system.variable("heating_setpoint").values)
     assert partial.sum() > 0 and np.allclose(T[partial], heat_sp[partial], atol=0.1)
+
+
+def fcp_curve(name, coefficients, exponents):
+    return (f'<CurvaComportamiento nombre="{name}"><tipoPropiedad>capTotRef_FCP</tipoPropiedad>'
+            f"<numeroVariablesIndependientes>1</numeroVariablesIndependientes>"
+            f"<nombreVI_1>Factor Carga Parcial</nombreVI_1><coeficientes>\"{coefficients}\"</coeficientes>"
+            f"<exponentes>\"{exponents}\"</exponentes></CurvaComportamiento>")
+
+
+def test_system_multiplier_and_part_load_curve():
+    """A system with multiplier 2: one unit twice as big (capacities, powers, air) for
+    zones with multipliers multiple of 2 (warning otherwise). capTotRef_FCP = FCP (the
+    total load proportional to the part load, as DX_unit): no warning."""
+    text = DUCTED.replace('<zonaControl>"Z2"</zonaControl>',
+                          '<zonaControl>"Z2"</zonaControl><multiplicador>2</multiplicador>')
+    text = text.replace("<vImpulsionNom>1800</vImpulsionNom>",
+                        "<vImpulsionNom>1800</vImpulsionNom><capTotRef_FCP>proportional</capTotRef_FCP>")
+    text = text.replace("<vImpulsionNom>1000</vImpulsionNom>",
+                        "<vImpulsionNom>1000</vImpulsionNom><capTotRef_FCP>other</capTotRef_FCP>")
+    text += fcp_curve("proportional", "0;1", "0;1") + fcp_curve("other", "0.2;0.8", "0;1")
+    zones = {z: control(z) for z in ("Z1", "Z2", "Z3", "Z4", "Z5")}
+    result = convert_systems(text, zones, zone_multipliers={"Z1": 4, "Z2": 3})
+    c = {x["name"]: x for x in result["components"]}
+    single = {x["name"]: x for x in convert_systems(DUCTED, zones)["components"]}
+    unit, one = c["SIS3_EQ1"], single["SIS3_EQ1"]
+    for key in ("nominal_total_cooling_capacity", "nominal_cooling_power", "nominal_heating_capacity",
+                "nominal_air_flow"):
+        assert unit[key] == pytest.approx(2 * one[key])
+    assert c["SIS3"]["air_flow"] == pytest.approx(2 * single["SIS3"]["air_flow"])
+    assert c["SIS3"]["outdoor_air_fraction"] == single["SIS3"]["outdoor_air_fraction"]
+    assert c["SIS3"]["air_flow_fractions"] == single["SIS3"]["air_flow_fractions"]
+    warnings = " ".join(result["warnings"])
+    assert "zone Z2 has multiplier 3" in warnings and "Z1" not in warnings
+    assert "SIS4_EQ1: curve capTotRef_FCP not applied" in warnings
+    assert "SIS3_EQ1: curve capTotRef_FCP" not in warnings
+    # water: the radiators too
+    water = {x["name"]: x for x in convert_systems(
+        WATER.replace('<SIS_Mixto nombre="SIS"><porcentajeES>50</porcentajeES><multiplicador>1</multiplicador>',
+                      '<SIS_Mixto nombre="SIS"><porcentajeES>50</porcentajeES><multiplicador>2</multiplicador>'),
+        {"Z1": control("Z1"), "Z2": control("Z2")})["components"]}
+    assert water["SIS_UT1"]["nominal_heat_output"] == pytest.approx(2 * 3000)
+    assert water["SIS_EQ1_generator"]["number_of_units"] == 2
+
+
+@needs_catalogue
+def test_floor_and_space_multipliers(tmp_path):
+    """The multiplier of a space: that of its FLOOR times its own."""
+    text = BUILDING.read_text(encoding="utf-8")
+    text = text.replace('PREVIOUS      =  "P01"\n', 'PREVIOUS      =  "P01"\n      MULTIPLIER    = 2\n', 1)
+    start = text.index('"P02_E01" = SPACE')
+    i = text.index("MULTIPLIER        = 1", start)
+    text = text[:i] + "MULTIPLIER        = 3" + text[i + len("MULTIPLIER        = 1"):]
+    path = tmp_path / "multiplied.ctehexml"
+    path.write_text(text, encoding="utf-8")
+    project, report = read_ctehexml(str(path), catalogue=CATALOGUES[0], systems="HULC")
+    spaces = {c["name"]: c.get("multiplier", 1) for c in project["components"] if c["type"] == "Space"}
+    assert spaces["P02_E01"] == 6 and spaces["P02_E02"] == 2 and spaces["P01_E01"] == 1
