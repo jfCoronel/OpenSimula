@@ -6,6 +6,7 @@ This is the list of changes to opensimula between each release. For full details
 
 #### New
 
+- **Movable shading of the openings**: `shading_factor` of `Opening_type`, an expression of `month`, `hour`, `T_ext` and `E_sol` (the irradiance on the opening) with the fraction of the solar radiation that goes through the shading (blinds, awnings...); variable `shading_factor` of `Opening`. The HULC importer gives it to the windows with movable shading (`transmisividadJulio`, in summer above 300 W/m²): example IV of the DB-HE guide, cooling 46.6 → 39.3 kWh/m² (HULC 36.5).
 - HULC importer: the indicators of the rating (`indicators=True`, `--no-indicators` to leave them out): `Energy_indicators`, `Comfort_indicators` and `CTE_compliance` with the area of the habitable spaces, the hours outside setpoint of the conditioned ones, the limits of the climate zone and use of the building and the conversion factors of its region.
 
 #### Fixed

@@ -55,6 +55,7 @@ class Opening(Component):
         self.add_variable(Variable("E_dir_tra", "W/m²"))
         self.add_variable(Variable("E_dif_tra", "W/m²"))
         self.add_variable(Variable("theta_sun", "°"))
+        self.add_variable(Variable("shading_factor", "frac"))
         self.add_variable(Variable("E_ref", "W/m²"))
         self.add_variable(Variable("E_ref_tra", "W/m²"))
         self.add_variable(Variable("q_cv0", "W/m²"))
@@ -166,9 +167,9 @@ class Opening(Component):
     def pre_iteration(self, time_index, date, daylight_saving):
         super().pre_iteration(time_index, date, daylight_saving)
         if self.is_exterior():
-            self._calculate_exterior_variables_pre_iteration_(time_index)
+            self._calculate_exterior_variables_pre_iteration_(time_index, date)
 
-    def _calculate_exterior_variables_pre_iteration_(self, time_i):
+    def _calculate_exterior_variables_pre_iteration_(self, time_i, date):
         self._T_ext = self._file_met.variable("temperature").values[time_i]
         # Solar radiation from the surface where the opening is located
         surface = self.get_surface()
@@ -205,6 +206,13 @@ class Opening(Component):
             f_setback = 1
         E_dir = E_dir_sunny * self._calculate_direct_sunny_fraction_(time_i) * f_setback
         self.variable("E_dir").values[time_i] = E_dir
+
+        # Movable shading of the opening type: reduces the radiation that reaches it
+        f_shading = self.parameter("opening_type").component.shading_factor(
+            date.month, date.hour + date.minute / 60, self._T_ext, E_dir + E_dif)
+        self.variable("shading_factor").values[time_i] = f_shading
+        E_dif = E_dif * f_shading
+        E_dir = E_dir * f_shading
 
         q_sol0 = self.radiant_property("alpha", "solar_diffuse", 0) * E_dif
         q_sol1 = self.radiant_property("alpha_other_side", "solar_diffuse", 0) * E_dif

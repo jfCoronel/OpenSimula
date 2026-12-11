@@ -190,6 +190,34 @@ def _unique_objects(objects):
     return unique
 
 
+# Movable shading of HULC: on in summer (June to September, the season of its shading
+# elements) when the solar irradiance on the window is above this value (W/m²)
+SHADING_IRRADIANCE = 300
+
+
+def _shading_variants(geometry_components, opening_types, shading_by_window):
+    """Opening_type variants for the windows with movable shading (transmisividadJulio)
+    and assign them; returns the new Opening_types."""
+    by_name = {ot["name"]: ot for ot in opening_types}
+    variants = {}
+    for comp in geometry_components:
+        if comp.get("type") != "Opening" or comp.get("name") not in shading_by_window:
+            continue
+        base = by_name.get(comp.get("opening_type"))
+        if base is None:
+            continue
+        value = shading_by_window[comp["name"]]
+        name = f"{base['name']} (shading {value:g})"
+        if name not in variants:
+            variant = copy.deepcopy(base)
+            variant["name"] = name
+            variant["shading_factor"] = (f"{value:g} if 6 <= month <= 9 and "
+                                         f"E_sol > {SHADING_IRRADIANCE} else 1")
+            variants[name] = variant
+        comp["opening_type"] = name
+    return list(variants.values())
+
+
 def _layer_thickness(material, thickness):
     """Thickness of a layer as HULC counts it for the net height of the spaces: the
     air chambers (resistances, the layer brings a nominal thickness) with the
@@ -336,6 +364,15 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                 continue
             absorptance_by_wall[obj["name"]] = (base, value)
             absorptance_by_construction.setdefault(base, value)
+
+    # Movable shading of each window (transmisividadJulio: fraction of the solar
+    # radiation that goes through it when it is on)
+    shading_by_window = {}
+    for obj in objects:
+        if obj["type"] == "WINDOW" and "transmisividadJulio" in obj["props"]:
+            value = _num(obj["props"]["transmisividadJulio"], 1.0)
+            if 0.0 <= value < 1.0:
+                shading_by_window[obj["name"]] = value
 
     for obj in objects:
         if obj["type"] == "LAYERS":
@@ -635,6 +672,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                     variants[variant_name] = variant
                 comp["construction"] = variant_name
         components.extend(variants.values())
+        # Windows with movable shading: a variant of their opening type with it
+        components.extend(_shading_variants(geometry_components, opening_types, shading_by_window))
         system_report = None
         if include_hvac and systems == "HULC":
             # the real systems take the setpoints and the operation of the ideal

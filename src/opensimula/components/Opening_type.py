@@ -1,6 +1,6 @@
 from opensimula.Component import Component
 from opensimula.Message import Message
-from opensimula.Parameters import Parameter_float, Parameter_component
+from opensimula.Parameters import Parameter_float, Parameter_component, Parameter_math_exp
 
 
 class Opening_type(Component):
@@ -20,6 +20,9 @@ class Opening_type(Component):
             "glazing_fraction", 0.9, "frac", min=0, max=1))
         self.add_parameter(Parameter_float(
             "frame_fraction", 0.1, "frac", min=0, max=1))
+        # Movable shading (blinds, awnings...): fraction of the solar radiation on the
+        # opening that goes through it, an expression of month, hour, T_ext, E_sol
+        self.add_parameter(Parameter_math_exp("shading_factor", "1", "frac"))
 
     def check(self):
         errors = super().check()
@@ -43,6 +46,10 @@ class Opening_type(Component):
     def pre_simulation(self, n_time_steps, delta_t):
         super().pre_simulation(n_time_steps, delta_t)
         self._calc_thermal_resistance()
+        try:  # a constant expression is evaluated once
+            self._constant_shading_ = min(max(float(self.parameter("shading_factor").value), 0.0), 1.0)
+        except ValueError:
+            self._constant_shading_ = None
 
     def _calc_thermal_resistance(self):
         f_glazing = self.parameter("glazing_fraction").value
@@ -64,6 +71,26 @@ class Opening_type(Component):
 
         self._thermal_resistance = r_glazing*f_glazing + \
             r_frame*f_frame + r_construction*f_construction
+
+    def shading_factor(self, month, hour, T_ext, E_sol):
+        """Fraction of the solar radiation on an opening that goes through its movable
+        shading.
+
+        Args:
+            month (int): month (1-12)
+            hour (float): hour of the day (0-24)
+            T_ext (float): outdoor dry bulb temperature (°C)
+            E_sol (float): solar irradiance on the opening (W/m²), direct and diffuse,
+                with the shadows of the obstacles and the setback
+
+        Returns:
+            float: shading factor, between 0 and 1
+        """
+        expression = self.parameter("shading_factor")
+        if self._constant_shading_ is not None:
+            return self._constant_shading_
+        value = expression.evaluate({"month": month, "hour": hour, "T_ext": T_ext, "E_sol": E_sol})
+        return min(max(float(value), 0.0), 1.0)
 
     def thermal_resistance(self):
         return self._thermal_resistance
