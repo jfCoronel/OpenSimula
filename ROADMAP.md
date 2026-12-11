@@ -37,9 +37,28 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
   #111), heating `state` of HVAC_DX_system (#110), zone multiplier (#112), HULC
   multipliers and capTotRef_FCP (#113). **Released 2026-12-11**: the stable version of
   the series, the one for PyPI (agreed with the user).
+- **0.13.2**: corrections from the comparison with HULC (phase C, example IV of the
+  DB-HE guide with the HULC output files): interior surfaces with the same space on both
+  sides (#117), HULC indicators of the rating (#116), operation of tertiary buildings
+  (#118), movable shading of the openings, solar factor (#119). **Released 2026-12-11**.
 - IDF importer (phase 1) after HULC.
 
-## Where things stand (2026-12-11): 0.13.1 released
+## Where things stand (2026-12-11, evening): 0.13.2 released
+
+- **v0.13.2**, branch `release/0.13.2`: version, CITATION, notes, index. Then: PyPI (the
+  user), Zenodo DOI in CITATION. PR #115 (CALENER-GT limitation, docs) still open.
+- Example IV vs HULC (current HULC run, kWh/m²): heating 15.4 / 14.0, cooling 39.3 / 36.5.
+  The HULC run of IV with all its intermediate files is in
+  `test/data/hulc/local/guia_dbhe2019/..._simulado` (hourly balance per space in
+  `ResultadosHorarios/`, DOE-2 input `newbdl_o.inp`).
+- Next (phase C): HULC base infiltration (≈0.1 ach constant, method to ask the user);
+  walls to unmodelled non-habitable spaces (INTERIOR-WALL STANDARD without NEXT-TO with a
+  `REST TERM NH CORREGIDA` layer: exterior without sun, not adiabatic); heating of the
+  basement changing rooms of IV still above HULC; example V; comfort limit of tertiary
+  buildings over occupied hours; window U with shutters (building matrices by state);
+  PV; CALENER-GT systems.
+
+## Where things stood (2026-12-11): 0.13.1 released
 
 - **v0.13.1**, branch `release/0.13.1`: version, CITATION, notes, index. Then: PyPI (the
   user; 0.13.1 is the stable one to upload), Zenodo DOI in CITATION.

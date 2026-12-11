@@ -32,7 +32,7 @@ identifiers:
 repository-code: "https://github.com/jfCoronel/OpenSimula"
 url: "https://jfcoronel.github.io/OpenSimula/"
 license: MIT
-version: 0.13.1
+version: 0.13.2
 date-released: "2026-12-11"
 keywords:
   - building energy simulation
