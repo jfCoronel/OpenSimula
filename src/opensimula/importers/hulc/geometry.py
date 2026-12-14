@@ -1835,18 +1835,20 @@ def geometry_to_components(floors, building_name="Edificio",
                         # Normal partition between two spaces of the model.
                         comp["spaces"] = [sp["nombre"], s["vecino"]]
                     else:
-                        # PARTY WALL: HULC INTERIOR-WALL with empty NEXT-TO
-                        # because on the other side there is ANOTHER building,
-                        # not a space of this model. OpenSimula requires two
-                        # spaces for an INTERIOR surface (Building_surface
-                        # checks spaces.value[1]), so a one-element list
-                        # raises IndexError.
+                        # HULC INTERIOR-WALL with empty NEXT-TO: a party wall
+                        # with another building or a wall to a non-habitable
+                        # space that is not modelled (its construction may
+                        # carry a "REST TERM NH CORREGIDA" layer, which HULC
+                        # only uses for the U checks). HULC simulates all of
+                        # them as ADIABATIC: checked with small test cases
+                        # (a box with one wall without NEXT-TO) and the hourly
+                        # balances of example IV of the DB-HE 2019 guide,
+                        # which close with no term for these walls.
                         #
-                        # It is treated as ADIABATIC pairing the space with
-                        # itself -> spaces = [sp, sp]: both sides at the same
-                        # temperature, no net heat flow, which represents a
-                        # party wall against another building conditioned at
-                        # a similar temperature.
+                        # OpenSimula requires two spaces for an INTERIOR
+                        # surface, so the space is paired with itself ->
+                        # spaces = [sp, sp]: both sides at the same
+                        # temperature, no net heat flow.
                         comp["spaces"] = [sp["nombre"], sp["nombre"]]
                     # interior convective coefficient on both sides (as HULC, hci =
                     # 2 W/m²K); the default of side 0 is the exterior one
