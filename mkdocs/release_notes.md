@@ -2,6 +2,12 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
+### Unreleased
+
+#### Fixed
+
+- `CTE_compliance`: the limit of the hours outside setpoint (4 % of the occupation time, HE0 4.1.6) is now taken over the hours counted for the building by `Comfort_indicators` (those of its `period` in which some zone is counted; with `only_system_on`, its system is on), instead of all the hours of the `period`. In buildings of other uses the systems work only in the occupied hours, so the limit was too high: in two weeks of example 06 (office open from 8 to 18 h on weekdays) the limit is now 4 h (4 % of 100 h) instead of 13.4 h (4 % of 336 h). Residencial privado does not change (its systems are always on).
+
 ### 0.13.3 (December 11, 2026)
 
 Corrections found comparing the windows of HULC projects with HULC hour by hour: the MET weather files (the CTE climates) are read half an hour later, as they are (core), the setback of the openings on north facades, and the HULC importer gets the shades of the building, the overhangs and fins of the windows and the official time. Projects of 0.13.2 run unchanged; their results change if they use MET weather files (all the hours move half an hour) or openings with setback on facades facing away from the south.

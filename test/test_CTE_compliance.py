@@ -82,7 +82,10 @@ def test_tertiary_counts_lighting_and_uses_the_internal_load(office):
     c = office.component("comfort").report().summary
     hours = r.checks.loc["Hours outside setpoint (HE0 4.1.6)"]
     assert hours["value"] == c["building_hours_outside"]
-    assert hours["limit"] == pytest.approx(0.04 * 24 * 14)
+    # occupation time: the hours the system works (its schedule), not the whole period
+    occupied = np.asarray(office.component("dx_system").variable("state").values) != 0
+    assert c["building_hours_counted"] == occupied.sum() < 24 * 14
+    assert hours["limit"] == pytest.approx(0.04 * occupied.sum())
     assert r.summary["complies"] == bool(r.checks["complies"].all())
     html = r._repr_html_()
     assert html.count("<table") == 2 and "HE0 requirements" in html

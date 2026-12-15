@@ -258,14 +258,18 @@ class CTE_compliance(Component):
         ]
         if comfort is not None:
             c = comfort.report().summary
-            occupation = c["period_hours"]
+            # occupation time: the hours counted for the building, those of the period of
+            # the comfort component in which some zone is counted (with only_system_on,
+            # its system is on): all the year in residencial privado, the operating
+            # hours of the systems in other uses
+            occupation = c["building_hours_counted"]
             limit = HOURS_OUTSIDE_LIMIT * occupation
             hours = c["building_hours_outside"]
             rows.append(("Hours outside setpoint (HE0 4.1.6)", hours, limit, "h", hours <= limit))
             notes.append(f"Hours outside setpoint: building hours (any zone more than "
                          f"{c['tolerance']} K outside its setpoints, counted once), limit 4 % of "
-                         f"{occupation:,.0f} h of occupation (the period of "
-                         f"{comfort.parameter('name').value}).")
+                         f"{occupation:,.0f} h of occupation (the hours counted by "
+                         f"{comfort.parameter('name').value}: {c['counted']}).")
         else:
             notes.append("Hours outside setpoint not checked: no comfort_indicators.")
         # HE4
