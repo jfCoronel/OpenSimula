@@ -326,3 +326,46 @@ def test_shades_of_a_rotated_building():
     wall = comps[comps["P04_E01_PE009_V"]["surface"]]
     overhang = _polygon_3D(loggia[0])
     assert np.allclose(overhang[:, 2], wall["ref_point"][2] + 2.5)
+
+
+def test_cte_infiltration_model():
+    """Building infiltration as HULC computes it (CTE crack model, constant wind 2.8
+    m/s), against the flows of HULC runs of small test boxes (10x10x3 m, C=16; flows
+    in m³/h from the hourly balances): tertiary in Madrid (740 m) and residential
+    with extract ventilation in Toledo (575 m)."""
+    from opensimula.importers.hulc.infiltration import building_flow
+    walls, roof = 16 * 120, 16 * 100
+    assert building_flow(walls, roof, 740) == pytest.approx(87.0, rel=0.02)  # T1
+    assert building_flow(16 * 90, roof, 740) == pytest.approx(67.8, rel=0.02)  # T5, a wall adiabatic
+    assert building_flow(16 * 116 + 50 * 4, roof, 740) == pytest.approx(92.2, rel=0.02)  # T3, window
+    assert building_flow(walls, 0, 740) == pytest.approx(63.0, rel=0.05)  # T7, adiabatic roof
+    for ventilation, hulc in ((64.8, 118.6), (129.6, 164.5), (259.2, 266.7)):  # R4, R1, R5
+        assert building_flow(walls, roof, 575, ventilation) == pytest.approx(hulc, rel=0.02)
+    assert building_flow(0, 0, 0, 50.0) == pytest.approx(50.0)  # only the openings
+
+
+def test_permeability_of_the_envelope():
+    from opensimula.importers.hulc.infiltration import permeability
+    assert permeability({"PERMEABILIDAD": "29.0"}, {}) == 29.0
+    assert permeability({"TYPE-CASE": "Nuevo"}, {"datoGeneralNuevo": "0"}) == 16.0
+    assert permeability({"TYPE-CASE": "Nuevo"}, {"datoGeneralNuevo": "NO;29;10;1960"}) == 29.0
+    assert permeability({"TYPE-CASE": "Existente"}, {}) == 29.0
+
+
+@needs_catalogue
+def test_infiltration_of_the_test_building():
+    """The habitable spaces get the infiltration of the building (CTE, one constant
+    flow spread by net volume) only while empty; the forced value replaces it."""
+    p, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE)
+    types = {c["name"]: c for c in p["components"] if c["type"] == "Space_type"}
+    habitable = [c for c in p["components"] if c["type"] == "Space" and "_inf" in c["spaces_type"]]
+    assert len(habitable) >= 5
+    flow = 0.0
+    for space in habitable:
+        expression = types[space["spaces_type"]]["infiltration"]
+        ach, condition = expression.split("*", 1)
+        assert condition == "(o==0)"
+        flow += float(ach) * space["volume"]
+    assert flow == pytest.approx(102.0, rel=0.01)
+    p, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, infiltration=0.5)
+    assert not any("_inf" in c["name"] for c in p["components"] if c["type"] == "Space_type")
