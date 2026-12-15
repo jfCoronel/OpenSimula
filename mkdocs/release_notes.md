@@ -4,6 +4,10 @@ This is the list of changes to opensimula between each release. For full details
 
 ### Unreleased
 
+#### Changed
+
+- HULC importer, infiltration as HULC computes it (`opensimula.importers.hulc.infiltration`): one constant flow for the building with the crack model of the CTE procedure (constant wind of 2.8 m/s, envelope of the conditioned zone with its permeability and the `INF-COEF` of the windows, pressure coefficients of Tabla 14, density at the altitude; in residential buildings the ventilation is an extraction with admission openings), spread over the habitable spaces by net volume. In tertiary uses it only enters while the space is empty; in residential ones all the year, with 4 air changes in the summer nights. Before, the habitable spaces got the `AIR-CHANGES/HR` of the conditions divided by 20 (or 0.33 air changes per hour) times the infiltration schedule, which in tertiary uses is the ventilation schedule (no infiltration at night). Found with test cases simulated in HULC: the model reproduces their flows within 2 % (T1: 88.3 m³/h against 87.0; the residential one with 36 l/s of ventilation 165.5 against 164.5).
+
 #### Fixed
 
 - `CTE_compliance`: the limit of the hours outside setpoint (4 % of the occupation time, HE0 4.1.6) is now taken over the hours counted for the building by `Comfort_indicators` (those of its `period` in which some zone is counted; with `only_system_on`, its system is on), instead of all the hours of the `period`. In buildings of other uses the systems work only in the occupied hours, so the limit was too high: in two weeks of example 06 (office open from 8 to 18 h on weekdays) the limit is now 4 h (4 % of 100 h) instead of 13.4 h (4 % of 336 h). Residencial privado does not change (its systems are always on).

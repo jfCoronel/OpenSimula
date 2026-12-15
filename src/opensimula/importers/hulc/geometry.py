@@ -767,6 +767,10 @@ def extract_geometry(roots):
                         # with the facade, overestimating the direct solar
                         # gain of recessed openings.
                         "setback": float(wp.get("SETBACK", 0.0)),
+                        # air permeability of the window (m³/h·m² at 100 Pa), for the
+                        # infiltration of the building (infiltration.py)
+                        "inf_coef": (float(wp["INF-COEF"]) if wp.get("INF-COEF") is not None
+                                     else None),
                         # Overhang and fins of the window (DOE-2 keywords)
                         "shades": {k: float(wp[k]) for k in WINDOW_SHADE_KEYS if k in wp},
                     })
@@ -1373,7 +1377,8 @@ def geometry_to_components(floors, building_name="Edificio",
                            system_conditions_by_space=None,
                            include_unconditioned=False,
                            construction_thicknesses=None,
-                           seasons=True):
+                           seasons=True,
+                           cte_infiltration=None):
     """Translates the intermediate geometry structure into OpenSimula components.
 
     Produces a Building, the Space_type and Space components, the
@@ -1449,6 +1454,11 @@ def geometry_to_components(floors, building_name="Edificio",
         seasons (bool): Heating only in the heating season and cooling only out of
             it (SEASON-SCH of the system conditions), as HULC in residential
             buildings; tertiary buildings have both all the year.
+        cte_infiltration (dict | None): Infiltration of the habitable spaces as
+            HULC computes it (see infiltration.py), with the keys ``altitude`` (m),
+            ``permeability`` (m³/h·m² at 100 Pa), ``residential`` (bool) and
+            ``extraction`` (residential ventilation, m³/h). None keeps the air
+            changes derived from the SPACE-CONDITIONS.
 
     Returns:
         list[dict]: OpenSimula components.
@@ -1694,6 +1704,9 @@ def geometry_to_components(floors, building_name="Edificio",
         "specific_heat": 1840.0,
     })
 
+    # air data of the spaces for the infiltration of the building (cte_infiltration)
+    space_air = {}
+    opening_coefficients = {}
     openings = []  # added at the end, after the surfaces
     shades = []  # overhangs and fins of the windows (Solar_surface)
     type_variants = {}  # Space_types of the spaces (see type_factors)
@@ -1721,6 +1734,7 @@ def geometry_to_components(floors, building_name="Edificio",
             #  - tertiary buildings: lighting with the installed power of the space
             #    (POWER, W/m²) instead of the one of its conditions.
             factors = type_factors.get(sp.get("space_conditions", ""))
+            vent = ""
             if factors is not None and height > 0:
                 base = factors["base"]
                 changes, suffix = {}, ""
@@ -1735,6 +1749,7 @@ def geometry_to_components(floors, building_name="Edificio",
                     if factors["f_occ"]:
                         vent += f"*({factors['f_occ']}>0)"
                     changes["infiltration"] = f"{base['infiltration']} + {vent}"
+                    space_air[sp["nombre"]] = {"vent": vent}
                     suffix += f"_h{net_height:.4g}"
                 power = sp.get("potencia_iluminacion")
                 if not seasons and power is not None and factors["lighting"]:
@@ -1771,6 +1786,16 @@ def geometry_to_components(floors, building_name="Edificio",
                     comp_space["furniture_weight"] = round(furniture_mass, 4)
             components.append(comp_space)
             space_names.append((sp["nombre"], sp.get("tipo", "")))
+            if sp.get("tipo", "") in ("CONDITIONED", "UNCONDITIONED") and height > 0:
+                net_height = height - _ceiling_thickness(sp, floors, construction_thicknesses)
+                space_air.setdefault(sp["nombre"], {"vent": ""}).update({
+                    "net_ratio": net_height / height if net_height > 0 else 1.0,
+                    "net_volume": area * (net_height if net_height > 0 else height),
+                    "multiplier": sp.get("multiplicador", 1),
+                    "conditioned": sp.get("tipo", "") == "CONDITIONED",
+                    "f_occ": factors["f_occ"] if factors else "",
+                    "f_inf": factors["f_inf"] if factors else "",
+                })
 
             # Roof flattening control: a roof with several pitches is SEVERAL
             # ROOF surfaces (one per pitch). When flattening, all of them
@@ -2097,6 +2122,7 @@ def geometry_to_components(floors, building_name="Edificio",
 
                 # --- Opening for each opening of the wall ---
                 for h in s["huecos"]:
+                    opening_coefficients[h["nombre"]] = h.get("inf_coef")
                     openings.append({
                         "type": "Opening",
                         "name": h["nombre"],
@@ -2122,6 +2148,10 @@ def geometry_to_components(floors, building_name="Edificio",
     # Done in a later pass because it needs the levels of ALL the spaces,
     # known only once all the surfaces have been generated.
     _fix_slab_spaces_order(components)
+
+    if cte_infiltration is not None:
+        _apply_cte_infiltration(components, space_air, opening_coefficients,
+                                cte_infiltration, heat_recovery)
 
     # HVAC systems (optional). Only CONDITIONED spaces (TYPE=CONDITIONED in
     # HULC) are conditioned. Unhabitable spaces (UNHABITED), such as the crawl
@@ -2238,6 +2268,69 @@ def geometry_to_components(floors, building_name="Edificio",
         components = _cte_schedule_components() + components
 
     return components
+
+
+def _apply_cte_infiltration(components, space_air, opening_coefficients, data,
+                            heat_recovery=0.0):
+    """Gives the habitable spaces the infiltration HULC computes (infiltration.py).
+
+    One constant flow for the building (pressure balance of the CTE, envelope of the
+    conditioned spaces), spread over the habitable spaces by net volume: air changes over the gross volume of each space = Q / ΣV_net · h_net / h.
+    The Space_type of each habitable space is replaced by a variant with them:
+
+    - tertiary: only while the space is empty (occupancy schedule 0); the
+      ventilation of INF-FLOW/AREA replaces it while occupied;
+    - residential: all the year (the ventilation is in Q), with 4 ach of the net
+      volume in the summer nights (INF-SCHEDULE above 1, 0-8 h). A heat recovery
+      reduces the ventilation part of Q (η·qv).
+
+    Args:
+        components (list[dict]): Components (modified in place).
+        space_air (dict): {space: net_ratio, net_volume, multiplier, vent, f_occ, f_inf}.
+        opening_coefficients (dict): {opening: INF-COEF or None}.
+        data (dict): altitude, permeability, residential, extraction.
+        heat_recovery (float): Effectiveness of the ventilation heat recovery.
+    """
+    from . import infiltration as inf
+    spaces = {k: v for k, v in space_air.items() if "net_volume" in v}
+    if not spaces:
+        return
+    residential = bool(data.get("residential"))
+    extraction = float(data.get("extraction") or 0.0) if residential else 0.0
+    walls, roofs = inf.envelope_coefficients(
+        components, {k: v["multiplier"] for k, v in spaces.items() if v["conditioned"]},
+        opening_coefficients, float(data.get("permeability", inf.PERMEABILITY_NEW)))
+    flow = inf.building_flow(walls, roofs, float(data.get("altitude") or 0.0), extraction)
+    eta = max(0.0, min(float(heat_recovery or 0.0), 0.95))
+    flow_eff = flow - eta * extraction
+    net_volume = sum(v["net_volume"] * v["multiplier"] for v in spaces.values())
+    print(f"HULC import: infiltration of the building (CTE, C={data.get('permeability')}, "
+          f"walls {walls:.0f} + roofs {roofs:.0f} m³/h at 100 Pa"
+          + (f", ventilation {extraction:.1f} m³/h" if extraction else "")
+          + f") = {flow:.1f} m³/h over {net_volume:.0f} m³ of net volume.")
+    types = {c["name"]: c for c in components if c.get("type") == "Space_type"}
+    variants = {}
+    for i, comp in enumerate(list(components)):
+        if comp.get("type") != "Space" or comp["name"] not in spaces:
+            continue
+        a = spaces[comp["name"]]
+        base = types.get(comp["spaces_type"])
+        if base is None:
+            continue
+        ach = round(flow_eff / net_volume * a["net_ratio"], 4)
+        if residential:
+            night = round(inf.SUMMER_NIGHT_ACH * a["net_ratio"], 4)
+            expr = (f"{ach} + {round(night - ach, 4)}*({a['f_inf']}>1)" if a["f_inf"]
+                    else f"{ach}")
+        else:
+            expr = f"{ach}*({a['f_occ']}==0)" if a["f_occ"] else f"{ach}"
+        if a["vent"]:
+            expr += f" + {a['vent']}"
+        name = f"{base['name']}_inf{ach:g}"
+        if name not in variants:
+            variants[name] = dict(base, name=name, infiltration=expr)
+            components.insert(components.index(comp), variants[name])
+        comp["spaces_type"] = name
 
 
 def _polygon_area(poly):

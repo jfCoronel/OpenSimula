@@ -80,6 +80,22 @@ The operation follows the rules of the HULC simulation:
   ceiling, the air chambers with the thickness of their name) and applied to its gross
   volume. It is added to the infiltration of the space type, in a space type for each net
   height (`<use>_h<net height>`).
+- **Infiltration** of the habitable spaces: as HULC, one constant flow for the whole
+  building with the crack model of the CTE procedure (Tabla 14 of the *Condiciones
+  técnicas de los procedimientos para la evaluación de la eficiencia energética*): constant
+  wind of 2.8 m/s, q = C·A·(Δp/100)^0.67 through the envelope of the conditioned zone
+  (opaque C = `PERMEABILIDAD`, 16 m³/h·m² at 100 Pa in new buildings and 29 in existing
+  ones; windows and doors their `INF-COEF`), pressure coefficients +0.25 / −0.50 on the
+  two halves of every wall and −0.60 on the roofs, the internal pressure from the balance
+  and the air density at the altitude. In residential buildings the ventilation
+  (`valorImpulsionAire`) is an extraction with admission openings sized for it (its flow
+  at 6 Pa) and the outdoor air is all the inflow of the balance. The flow is spread over
+  the habitable spaces by net volume (`<use>_inf<air changes>`); in tertiary uses it only
+  enters while the space is empty (the ventilation replaces it), in residential ones all
+  the year, with 4 air changes of the net volume in the summer nights (0 to 8 h). Checked
+  with HULC runs of test boxes: within 2 % (4–6 % for a box twice as high or with an
+  adiabatic roof). Passing `infiltration` or `ventilation_ach` replaces it with the air
+  changes of the space conditions.
 - **Lighting of the tertiary buildings**: the installed power of each space (`POWER`, W/m²)
   with the lighting schedule of its use (`<use>_L<power>`), except in the uses without
   lighting (unhabitable spaces).

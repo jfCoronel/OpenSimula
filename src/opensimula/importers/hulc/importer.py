@@ -14,6 +14,7 @@ import sys
 from collections import Counter
 
 from . import geometry as geo
+from . import infiltration as hulc_infiltration
 from opensimula.cte import mains_temperatures, province_capital
 
 from .systems import convert_systems
@@ -619,8 +620,10 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         heat_recovery = 0.0
         inf_flow = None
         pct_air_changes = None
+        build_parameters = {}
         for obj in objects:
             if obj["type"] == "BUILD-PARAMETERS":
+                build_parameters = obj["props"]
                 v = obj["props"].get("INF-FLOW")
                 if isinstance(v, list):
                     inf_flow = [abs(_num(x)) for x in v]
@@ -636,6 +639,17 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                 if eff > heat_recovery:
                     heat_recovery = eff
 
+        # Infiltration of the habitable spaces as HULC computes it (CTE crack model
+        # with a constant wind, infiltration.py), unless forced by the caller.
+        residential = str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial")
+        cte_infiltration = None
+        if infiltration is None and ventilation_ach is None:
+            cte_infiltration = {
+                "altitude": _num(general_data.get("altitud")),
+                "permeability": hulc_infiltration.permeability(build_parameters, general_data),
+                "residential": residential,
+                "extraction": supply_flow_m3h,
+            }
         geometry_components = geo.geometry_to_components(
             floors,
             include_hvac=include_hvac,
@@ -657,7 +671,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             system_conditions_by_space=sys_by_space,
             include_unconditioned=include_unconditioned,
             construction_thicknesses=construction_thicknesses,
-            seasons=str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial"))
+            seasons=residential,
+            cte_infiltration=cte_infiltration)
 
         # UNDERGROUND surfaces refer to a construction with the unique name
         # "<base>__<surface>". Those copies are created from the base
