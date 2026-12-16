@@ -14,6 +14,7 @@ This is the list of changes to opensimula between each release. For full details
 
 #### Fixed
 
+- HULC importer, movable shading of the windows: only for the windows with automatic control of the device (`HayConAutDisSomMov` above 0, the irradiance in W/m² above which it is on; 300 when the file has not got it, as HULC writes in its input file), with that threshold and the shading period of the general data (`MesIniPerSom`–`MesFinPerSom`). Before, every window with `transmisividadJulio` got the shading above 300 W/m² from June to September; without control that value is only the solar factor of the check of the solar control (q_sol;jul, HE1). In a tertiary test case simulated in HULC (windows without control) the radiation through the windows drops about 10 % in summer, and the importer made it drop 50 %.
 - `CTE_compliance`: the limit of the hours outside setpoint (4 % of the occupation time, HE0 4.1.6) is now taken over the hours counted for the building by `Comfort_indicators` (those of its `period` in which some zone is counted; with `only_system_on`, its system is on), instead of all the hours of the `period`. In buildings of other uses the systems work only in the occupied hours, so the limit was too high: in two weeks of example 06 (office open from 8 to 18 h on weekdays) the limit is now 4 h (4 % of 100 h) instead of 13.4 h (4 % of 336 h). Residencial privado does not change (its systems are always on).
 
 ### 0.13.3 (December 11, 2026)

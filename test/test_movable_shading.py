@@ -54,8 +54,8 @@ def test_constant_shading_factor():
 
 
 def test_shading_in_summer_with_much_sun():
-    """As the movable shading of HULC: in summer, with more than 300 W/m² on the window,
-    only 8 % of the radiation goes through."""
+    """An expression with the month and the irradiance: in summer, with more than
+    300 W/m² on the window, only 8 % of the radiation goes through."""
     expression = "0.08 if 6 <= month <= 9 and E_sol > 300 else 1"
     for start, summer in (("01/07/2001 00:00:00", True), ("01/01/2001 00:00:00", False)):
         free = simulate(office(start=start))

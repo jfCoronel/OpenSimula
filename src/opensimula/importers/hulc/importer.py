@@ -191,15 +191,30 @@ def _unique_objects(objects):
     return unique
 
 
-# Movable shading of HULC: on in summer (June to September, the season of its shading
-# elements) when the solar irradiance on the window is above this value (W/m²)
+# Default irradiance of the automatic control of the movable shading (W/m²)
 SHADING_IRRADIANCE = 300
 
+MONTH_NAMES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+               "septiembre", "octubre", "noviembre", "diciembre")
 
-def _shading_variants(geometry_components, opening_types, shading_by_window):
-    """Opening_type variants for the windows with movable shading (transmisividadJulio)
-    and assign them; returns the new Opening_types."""
+
+def _month_number(name, default):
+    """Number (1-12) of a month given by its Spanish name, as in the general data."""
+    name = str(name or "").strip().lower().replace("setiembre", "septiembre")
+    return MONTH_NAMES.index(name) + 1 if name in MONTH_NAMES else default
+
+
+def _shading_variants(geometry_components, opening_types, shading_by_window, months):
+    """Opening_type variants for the windows with movable shading with automatic control
+    and assign them; returns the new Opening_types.
+
+    The shading lets the fraction transmisividadJulio of the solar radiation through in
+    the period of the shading elements of the general data (months, both included) when
+    the irradiance on the window is above the threshold of its control."""
     by_name = {ot["name"]: ot for ot in opening_types}
+    first, last = months
+    period = (f"{first} <= month <= {last}" if first <= last
+              else f"(month >= {first} or month <= {last})")
     variants = {}
     for comp in geometry_components:
         if comp.get("type") != "Opening" or comp.get("name") not in shading_by_window:
@@ -207,13 +222,12 @@ def _shading_variants(geometry_components, opening_types, shading_by_window):
         base = by_name.get(comp.get("opening_type"))
         if base is None:
             continue
-        value = shading_by_window[comp["name"]]
-        name = f"{base['name']} (shading {value:g})"
+        value, threshold = shading_by_window[comp["name"]]
+        name = f"{base['name']} (shading {value:g} above {threshold:g})"
         if name not in variants:
             variant = copy.deepcopy(base)
             variant["name"] = name
-            variant["shading_factor"] = (f"{value:g} if 6 <= month <= 9 and "
-                                         f"E_sol > {SHADING_IRRADIANCE} else 1")
+            variant["shading_factor"] = f"{value:g} if {period} and E_sol > {threshold:g} else 1"
             variants[name] = variant
         comp["opening_type"] = name
     return list(variants.values())
@@ -396,14 +410,22 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             absorptance_by_wall[obj["name"]] = (base, value)
             absorptance_by_construction.setdefault(base, value)
 
-    # Movable shading of each window (transmisividadJulio: fraction of the solar
-    # radiation that goes through it when it is on)
+    # Movable shading of the windows: only those with an automatic control of the device
+    # (HayConAutDisSomMov: irradiance on the window above which it is on, W/m²; older
+    # files without it get the 300 HULC writes in its input file); then
+    # transmisividadJulio is the fraction of the solar radiation that goes through.
+    # Without control (0) transmisividadJulio is only the solar factor of the check of
+    # the solar control (q_sol;jul, HE1).
     shading_by_window = {}
     for obj in objects:
-        if obj["type"] == "WINDOW" and "transmisividadJulio" in obj["props"]:
-            value = _num(obj["props"]["transmisividadJulio"], 1.0)
-            if 0.0 <= value < 1.0:
-                shading_by_window[obj["name"]] = value
+        props = obj["props"]
+        if obj["type"] == "WINDOW" and "transmisividadJulio" in props:
+            value = _num(props["transmisividadJulio"], 1.0)
+            threshold = _num(props.get("HayConAutDisSomMov", SHADING_IRRADIANCE), 0.0)
+            if 0.0 <= value < 1.0 and threshold > 0:
+                shading_by_window[obj["name"]] = (value, threshold)
+    shading_months = (_month_number(general_data.get("MesIniPerSom"), 6),
+                      _month_number(general_data.get("MesFinPerSom"), 9))
 
     for obj in objects:
         if obj["type"] == "LAYERS":
@@ -717,8 +739,9 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                     variants[variant_name] = variant
                 comp["construction"] = variant_name
         components.extend(variants.values())
-        # Windows with movable shading: a variant of their opening type with it
-        components.extend(_shading_variants(geometry_components, opening_types, shading_by_window))
+        # Windows with movable shading with automatic control: a variant of their opening type
+        components.extend(_shading_variants(geometry_components, opening_types,
+                                            shading_by_window, shading_months))
         system_report = None
         if include_hvac and systems == "HULC":
             # the real systems take the setpoints and the operation of the ideal

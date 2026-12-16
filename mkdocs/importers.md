@@ -102,10 +102,17 @@ The operation follows the rules of the HULC simulation:
 - **Seasons**: in residential buildings heating only in the heating season and cooling only
   out of it (`SEASON-SCH`); tertiary buildings can heat and cool all the year.
 - **Partitions**: interior convective coefficient of 2 W/m²K on both sides.
-- **Movable shading** of the windows (`transmisividadJulio`): a variant of the opening type
-  of the window (`<type> (shading <value>)`) whose `shading_factor` lets that fraction of
-  the solar radiation through in summer (June to September) when the irradiance on the
-  window is above 300 W/m², as HULC.
+- **Movable shading** of the windows with automatic control (`HayConAutDisSomMov`, the
+  irradiance on the window above which the device is on; 300 W/m² when the file has not
+  got it): a variant of the opening type of the window (`<type> (shading <value> above
+  <irradiance>)`) whose `shading_factor` lets the fraction `transmisividadJulio` of the
+  solar radiation through in the period of the shading elements of the general data
+  (`MesIniPerSom` to `MesFinPerSom`, June to September by default) when the irradiance is
+  above that value. Without control (`HayConAutDisSomMov` = 0) `transmisividadJulio` is
+  only the solar factor of the check of the solar control of HE1 (q_sol;jul) and there is
+  no shading. OpenSimula always simulates the device dynamically: the fixed seasonal
+  factors HULC applies in residential buildings (its option "factores fijos") are not
+  reproduced.
 - **Official time**: the project has `daylight_saving` (last Sunday of March to last
   Sunday of October), so the schedules move one hour in summer as in HULC; the weather and
   the sun stay in solar time.
