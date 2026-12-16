@@ -30,6 +30,7 @@ class Space(Thermal_zone):
         self.add_parameter(Parameter_int("multiplier", 1, min=1))
         self.add_parameter(Parameter_float("volume", 1, "m³", min=0.0))
         self.add_parameter(Parameter_float("furniture_weight", 10, "kg/m²", min=0.0))
+        self.add_parameter(Parameter_float("thermal_bridges", 0, "W/K", min=0.0))
         self.add_parameter(Parameter_float("convergence_DT", 0.01, "°C", min=0.0))
         self.add_parameter(Parameter_float("convergence_Dw", 0.01, "g/kg", min=0.0))
 
@@ -51,6 +52,7 @@ class Space(Thermal_zone):
         self.add_variable(Variable("delta_int_energy", unit="W"))
         self.add_variable(Variable("infiltration_sensible_heat", unit="W"))
         self.add_variable(Variable("infiltration_latent_heat", unit="W"))
+        self.add_variable(Variable("thermal_bridges_heat", unit="W"))
         self.add_variable(Variable("system_sensible_heat", unit="W"))
         self.add_variable(Variable("system_latent_heat", unit="W"))
         self.add_variable(Variable("u_system_sensible_heat", unit="W"))
@@ -380,6 +382,9 @@ class Space(Thermal_zone):
         self.variable("infiltration_sensible_heat").values[time_i] = (
             V_inf * self.props["RHO_A"] * self.props["C_PA"] * (T_ext - self._T)
         )
+        self.variable("thermal_bridges_heat").values[time_i] = (
+            self.parameter("thermal_bridges").value * (T_ext - self._T)
+        )
         Q = self.variable("system_sensible_heat").values[time_i]
 
         Q_rest = (
@@ -389,6 +394,7 @@ class Space(Thermal_zone):
             - self.variable("light_convective").values[time_i]
             - self.variable("other_gains_convective").values[time_i]
             - self.variable("infiltration_sensible_heat").values[time_i]
+            - self.variable("thermal_bridges_heat").values[time_i]
             - self.variable("u_system_sensible_heat").values[time_i]
         )
 
