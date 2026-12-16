@@ -185,7 +185,8 @@ Load into simulation via:
   catalogue `BDCatalogo.bdc`, `geometry.py` BDL tree, geometry, schedules and conditions, `systems.py`
   HULC systems with the CALENER curves (`systems="HULC"`: multisplit → MDX, unizona → DX, SIS_Conductos* → multizone DX, SIS_Acs/SIS_Mixto →
   water plant, radiators, DHW_demand), `infiltration.py` building infiltration of the CTE crack model
-  (constant wind, envelope of the conditioned zone, residential extraction; spread by net volume), `importer.py`).
+  (constant wind, envelope of the conditioned zone, residential extraction; spread by net volume),
+  `thermal_bridges.py` UA of the thermal bridges of each habitable space (ψ of the file × lengths of the 3D geometry, HULC's shares), `importer.py`).
   The catalogue is not redistributed: `catalogue=`, `HULC_CATALOGUE` or the HULC installation on Windows.
   Test building in `test/data/hulc/`; tests needing the catalogue / CTE weather are skipped without them.
 

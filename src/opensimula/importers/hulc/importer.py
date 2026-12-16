@@ -15,6 +15,7 @@ from collections import Counter
 
 from . import geometry as geo
 from . import infiltration as hulc_infiltration
+from . import thermal_bridges as hulc_thermal_bridges
 from opensimula.cte import mains_temperatures, province_capital
 
 from .systems import convert_systems
@@ -286,7 +287,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                   vertical_underground_walls=True,
                   building_azimuth_sign=1,
                   systems="IDEAL",
-                  indicators=True):
+                  indicators=True,
+                  thermal_bridges=True):
     """Read a HULC .ctehexml file and return an OpenSimula project dictionary.
 
     Args:
@@ -364,6 +366,10 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         indicators (bool): With the geometry and the systems, add the indicators of
             the rating of HULC (see `indicator_components`): Energy_indicators
             "energy", Comfort_indicators "comfort" and CTE_compliance "cte".
+        thermal_bridges (bool): With the geometry, the ``thermal_bridges`` (W/K) of
+            each habitable space: the ψ of the THERMAL-BRIDGE objects of the file
+            times the lengths measured on the geometry, as HULC (see
+            `thermal_bridges.space_ua`).
 
     Returns:
         tuple: (project, report), the OpenSimula project dictionary and a
@@ -695,6 +701,22 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             construction_thicknesses=construction_thicknesses,
             seasons=residential,
             cte_infiltration=cte_infiltration)
+
+        if thermal_bridges:
+            psi = hulc_thermal_bridges.bridge_psi(objects)
+            habitable = {sp["nombre"] for fl in floors for sp in fl["espacios"]
+                         if sp["tipo"] in ("CONDITIONED", "UNCONDITIONED")}
+            bridges = hulc_thermal_bridges.space_ua(geometry_components, psi, habitable)
+            total = 0.0
+            for comp in geometry_components:
+                if comp.get("type") == "Space" and comp.get("name") in bridges:
+                    ua = bridges[comp["name"]][0]
+                    if ua:
+                        comp["thermal_bridges"] = round(ua, 3)
+                        total += ua * comp.get("multiplier", 1)
+            if total:
+                print(f"HULC import: thermal bridges of the habitable spaces = {total:.1f} W/K "
+                      "(ψ of the file × lengths of the geometry, steady state).")
 
         # UNDERGROUND surfaces refer to a construction with the unique name
         # "<base>__<surface>". Those copies are created from the base

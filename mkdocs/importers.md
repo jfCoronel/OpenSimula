@@ -113,6 +113,20 @@ The operation follows the rules of the HULC simulation:
   no shading. OpenSimula always simulates the device dynamically: the fixed seasonal
   factors HULC applies in residential buildings (its option "factores fijos") are not
   reproduced.
+- **Thermal bridges** (`thermal_bridges=True`): `thermal_bridges` (W/K) of each habitable
+  space, steady state between the outdoor air and the air of the space, as HULC. The ψ are
+  the `TTL` of the `THERMAL-BRIDGE` objects of the file and the lengths are measured on the
+  3D geometry: the edges shared by the exterior walls of habitable spaces with a roof
+  (`UNION_CUBIERTA`), a floor on the ground (`UNION_SOLERA_PAREDEXT`) or over the outdoor
+  air (`ESQUINA_CONVEXA_FORJADO`), another wall in the same plane above or below (slab
+  front, `FRENTE_FORJADO`) or at an angle (`ESQUINA_CONVEXA` 225–360° outside,
+  `ESQUINA_CONCAVA` 0–135°). As in HULC (found with test cases with a single ψ different
+  from 0), the ψ·L of a junction is shared by the two elements and only the half of the
+  walls is simulated; the openings count completely (lintel and sill along the width,
+  jambs along twice the height). Pillars are not counted. In buildings of one space per
+  floor the lengths are those HULC writes in its input file; in buildings of several
+  spaces HULC measures some junctions differently (in a test building, 19.5 W/K against
+  31.2 W/K with the lengths of HULC; in example III of the DB-HE guide 268 against 281).
 - **Official time**: the project has `daylight_saving` (last Sunday of March to last
   Sunday of October), so the schedules move one hour in summer as in HULC; the weather and
   the sun stay in solar time.
