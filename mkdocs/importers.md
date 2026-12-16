@@ -81,7 +81,13 @@ The operation follows the rules of the HULC simulation:
   volume of the space (`INF-FLOW/AREA` / height) and added to the infiltration of the space
   type, in a space type for each height (`<use>_h<height>`). It is the ventilation the
   demand engine of HULC puts in the loads; with the systems, ESTO2 takes the outdoor air of
-  each system instead.
+  each system instead. So does the importer with `systems="HULC"`: the spaces served by a
+  converted system get a variant of their space type without this term (`<type> (system
+  air)`, listed in `report["systems"]["without_space_ventilation"]`) and their outdoor air
+  is the `vVentilacion` of the system; the infiltration while the space is empty stays.
+  The residential buildings keep their infiltration (with the extraction ventilation),
+  as ESTO2 does. In a tertiary test case of 100 m² with a single zone unit of 443 m³/h of
+  outdoor air, the heating electricity goes from 29.2 to 23.9 kWh/m² (HULC 23.85).
 - **Infiltration** of the habitable spaces: as HULC, one constant flow for the whole
   building with the crack model of the CTE procedure (Tabla 14 of the *Condiciones
   técnicas de los procedimientos para la evaluación de la eficiencia energética*): constant
@@ -243,9 +249,30 @@ substitution system), and in other buildings they are left free floating. In res
 buildings a zone with systems for one service only (e.g. radiators) keeps the ideal system
 for the other one (`report["systems"]["substitution"]`).
 
-With the test building of the importer (an office building in climate zone D3, Madrid) the
-annual heating and cooling demand of OpenSimula is 15 % and 17 % above that of HULC; the
-causes of the difference are being studied.
+### Known limitations
+
+- **Declared renewable energy**: the electricity produced on site
+  (`panelFotoVoltaicoAutoConsumido`, `valoresMensualesELE`) and the contribution to DHW
+  (`contribucionResACS`, `valoresMensualesACS`) that the general data of the file declare,
+  and HULC deducts in the primary energy and the CO₂, are not imported: the importer warns
+  and lists them in `report["declared_renewables"]` (annual and monthly kWh by source).
+  With them, the primary energy, the CO₂ and the C_ep of OpenSimula are higher than those
+  of HULC.
+- **Systems of CALENER-GT**: not imported (see above).
+- **Thermal bridges in buildings of several spaces**: some junctions are measured
+  differently from HULC (see the thermal bridges above).
+- **Demand against HULC**: in test cases simulated in HULC (zone of a single space,
+  10×10×3 m) the heating demand of OpenSimula is 7–12 % above that of HULC in tertiary
+  uses (41.1 against 38.4 kWh/m²) and 11–17 % in residential ones; the cooling of the
+  residential cases is about 30 % below (8.7 against 12.1 kWh/m²). Part of it comes from
+  the methods, which OpenSimula does not change to imitate HULC (ground of ISO 13370
+  instead of a constant temperature, dynamic movable shading, diffuse radiation on the
+  windows); the causes are being studied.
+- **Compare like with like**: the demand of HULC (`ResultadosHorarios`, `NewBDL_O.res`)
+  comes from its demand engine, with the ventilation of the spaces; its final energy,
+  primary energy and CO₂ come from ESTO2, with the outdoor air of the systems. Compare the
+  demand of OpenSimula with ideal systems (`systems="IDEAL"`) with the former and the
+  energy with real systems (`systems="HULC"`) with the latter.
 
 The importer is based on the one written by Emilio Argüeso Camacho for his final degree
 project (TFG) at the Universidad de Sevilla.

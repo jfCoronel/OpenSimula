@@ -292,6 +292,83 @@ def _blind_variants(geometry_components, components, months):
     return list(variants.values())
 
 
+def _without_space_ventilation(components, served):
+    """ESTO2 rule: the spaces served by real systems lose the ventilation of
+    INF-FLOW/AREA (tertiary uses) that the demand engine of HULC puts in their
+    infiltration; their outdoor air is the one of the system (vVentilacion). The
+    infiltration of the envelope (CTE crack model, only while the space is empty)
+    stays. Each Space_type with that term gets a variant "<type> (system air)" for
+    those spaces.
+
+    Args:
+        components (list[dict]): Components of the geometry (modified in place).
+        served (list[str]): Spaces served by the converted systems.
+
+    Returns:
+        list[str]: Spaces that lost the ventilation term.
+    """
+    types = {c["name"]: c for c in components if c.get("type") == "Space_type"}
+    variants, changed = {}, []
+    for comp in list(components):
+        if comp.get("type") != "Space" or comp["name"] not in served:
+            continue
+        base = types.get(comp["spaces_type"])
+        vent = base.get("_ventilation") if base else None
+        expr = str(base.get("infiltration", "")) if base else ""
+        if not vent or not expr.endswith(" + " + vent):
+            continue
+        name = f"{base['name']} (system air)"
+        if name not in variants:
+            variants[name] = {k: v for k, v in base.items() if k != "_ventilation"}
+            variants[name].update(name=name, infiltration=expr[:-len(" + " + vent)])
+            components.insert(components.index(base) + 1, variants[name])
+        comp["spaces_type"] = name
+        changed.append(comp["name"])
+    return changed
+
+
+def declared_renewables(general_data):
+    """Renewable energy declared in the general data of a HULC file, that HULC
+    deducts in the primary energy and the CO₂ (not simulated): electricity produced
+    on site (``panelFotoVoltaicoAutoConsumido``, ``valoresMensualesELE``) and the
+    contribution to DHW (``contribucionResACS``, ``valoresMensualesACS``).
+
+    The monthly fields are groups of 14 values separated by ";": the source (e.g.
+    "Fotovoltaica insitu", "Solar Térmica ACS", "Ninguno"), a second name and the
+    12 monthly values (kWh).
+
+    Args:
+        general_data (dict): ``<DatosGenerales>`` of the file (extract_general_data).
+
+    Returns:
+        dict: {"ELECTRICITY": {...}, "DHW": {...}} with "annual" (kWh) and
+        "monthly" ({source: [12 values in kWh]}), only the services with energy.
+    """
+    result = {}
+    for service, annual_tag, monthly_tag in (
+            ("ELECTRICITY", "panelFotoVoltaicoAutoConsumido", "valoresMensualesELE"),
+            ("DHW", "contribucionResACS", "valoresMensualesACS")):
+        try:
+            annual = float(str(general_data.get(annual_tag, "0") or "0").replace(",", "."))
+        except ValueError:
+            annual = 0.0
+        monthly = {}
+        fields = [f.strip() for f in str(general_data.get(monthly_tag, "")).split(";")]
+        for k in range(0, len(fields) - 13, 14):
+            source = fields[k]
+            try:
+                values = [float(v.replace(",", ".")) for v in fields[k + 2:k + 14]]
+            except ValueError:
+                continue
+            if source and source != "Ninguno" and sum(values) > 0:
+                monthly[source] = values
+        if annual > 0 or monthly:
+            if annual <= 0:
+                annual = sum(sum(v) for v in monthly.values())
+            result[service] = {"annual": annual, "monthly": monthly}
+    return result
+
+
 def _layer_thickness(material, thickness):
     """Thickness of a layer as HULC counts it for the net height of the spaces: the
     air chambers (resistances, the layer brings a nominal thickness) with the
@@ -450,6 +527,12 @@ def read_ctehexml(path, project_name=None, catalogue=None,
 
     # --- XML header ---
     general_data = extract_general_data(xml_text)
+    renewables = declared_renewables(general_data)
+    for service, data in renewables.items():
+        print(f"HULC import, warning: the file declares {data['annual']:.0f} kWh/year of "
+              f"renewable {'electricity produced on site' if service == 'ELECTRICITY' else 'energy for DHW'}"
+              f" ({', '.join(data['monthly']) or 'annual value'}), not imported: the primary "
+              f"energy and the CO₂ of OpenSimula will be higher than those of HULC.")
 
     # --- BDL block ---
     bdl_text = extract_bdl_block(xml_text)
@@ -883,11 +966,13 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                         c["cooling_setpoint"] = "100"
                 kept.append(c)
             geometry_components = kept + converted["components"]
+            system_air = _without_space_ventilation(geometry_components, converted["served"])
             system_report = {
                 "residential": residential,
                 "served": converted["served"],
                 "substitution": {z: sorted(m) for z, m in partial.items()},
                 "pending": sorted(z for z in converted["pending"] if z in zone_controls),
+                "without_space_ventilation": system_air,
                 "without_system": without,
                 "skipped": converted["skipped"],
                 "warnings": converted["warnings"],
@@ -906,6 +991,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                 shade = geo.shade_to_component(obj["name"], vertices, building)
                 if shade is not None:
                     geometry_components.append(shade)
+        for c in geometry_components:
+            c.pop("_ventilation", None)
         components.extend(geometry_components)
         if indicators and include_hvac:
             space_types = {sp["nombre"]: sp.get("tipo", "") for floor in floors
@@ -990,6 +1077,7 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         "resolved_from_catalogue": resolved_from_catalogue,
         "unresolved": unresolved,
         "systems": system_report if include_geometry else None,
+        "declared_renewables": renewables,
     }
 
     return project, report
