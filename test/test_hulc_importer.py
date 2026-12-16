@@ -221,16 +221,35 @@ def test_operation_of_a_tertiary_building():
 @needs_catalogue
 @pytest.mark.skipif(not GUIDE_IV.is_file(), reason="no example IV of the DB-HE guide")
 def test_movable_shading_of_the_windows():
-    """transmisividadJulio of a window: a variant of its opening type with the movable
-    shading of HULC (summer, more than 300 W/m² on the window)."""
+    """Windows with automatic control of the movable shading (HayConAutDisSomMov, 300 W/m²
+    when the file has not got it, as example IV): a variant of their opening type that
+    lets transmisividadJulio through in the shading period with more irradiance."""
     p, _ = read_ctehexml(str(GUIDE_IV), catalogue=CATALOGUE, systems="IDEAL")
     types = {c["name"]: c for c in p["components"] if c["type"] == "Opening_type"}
     windows = {c["name"]: c for c in p["components"] if c["type"] == "Opening"}
     south = types[windows["P02_E02_PE003_V"]["opening_type"]]
-    assert south["name"] == "VENTANA TIPO SUR (shading 0.08)"
+    assert south["name"] == "VENTANA TIPO SUR (shading 0.08 above 300)"
     assert south["shading_factor"] == "0.08 if 6 <= month <= 9 and E_sol > 300 else 1"
     assert south["glazing"] == types["VENTANA TIPO SUR"]["glazing"]
-    assert windows["P02_E05_PE005_V"]["opening_type"] == "VENTANA NORTE (shading 0.49)"
+    assert windows["P02_E05_PE005_V"]["opening_type"] == "VENTANA NORTE (shading 0.49 above 300)"
+
+
+def test_movable_shading_control_and_period():
+    """Without automatic control (HayConAutDisSomMov = 0) transmisividadJulio is only the
+    solar factor of the check of q_sol;jul (HE1): no shading. The period comes from the
+    general data (MesIniPerSom, MesFinPerSom)."""
+    from opensimula.importers.hulc.importer import _month_number, _shading_variants
+    assert _month_number("Junio", 1) == 6 and _month_number(" septiembre", 1) == 9
+    assert _month_number(None, 6) == 6
+    base = [{"name": "W", "glazing": "g"}]
+    openings = [{"type": "Opening", "name": "a", "opening_type": "W"},
+                {"type": "Opening", "name": "b", "opening_type": "W"}]
+    variants = _shading_variants(openings, base, {"a": (0.3, 200)}, (5, 10))
+    assert [v["shading_factor"] for v in variants] == ["0.3 if 5 <= month <= 10 and E_sol > 200 else 1"]
+    assert openings[0]["opening_type"] == "W (shading 0.3 above 200)"
+    assert openings[1]["opening_type"] == "W"
+    winter = _shading_variants([dict(openings[1])], base, {"b": (0.5, 300)}, (11, 2))
+    assert winter[0]["shading_factor"] == "0.5 if (month >= 11 or month <= 2) and E_sol > 300 else 1"
 
 
 def _polygon_3D(shade):
