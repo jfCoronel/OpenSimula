@@ -75,11 +75,13 @@ The operation follows the rules of the HULC simulation:
 
 - **Ventilation of the tertiary uses** (conditions with `INF-METHOD = CRACK-AIR-CHANGE`):
   `INF-FLOW/AREA` is a flow of outdoor air in m³/h per m² of floor, with the `INF-SCHEDULE`
-  and only while the space is occupied (its occupancy above 0). As HULC, it is converted to
-  air changes with the net height of the space (its height minus the thickness of its
-  ceiling, the air chambers with the thickness of their name) and applied to its gross
-  volume. It is added to the infiltration of the space type, in a space type for each net
-  height (`<use>_h<net height>`).
+  and only while the space is occupied (its occupancy above 0). The flow is
+  `INF-FLOW/AREA` × floor area, as in the hourly results of HULC (its input file gives it
+  as air changes over the net volume of the space); it is converted to air changes of the
+  volume of the space (`INF-FLOW/AREA` / height) and added to the infiltration of the space
+  type, in a space type for each height (`<use>_h<height>`). It is the ventilation the
+  demand engine of HULC puts in the loads; with the systems, ESTO2 takes the outdoor air of
+  each system instead.
 - **Infiltration** of the habitable spaces: as HULC, one constant flow for the whole
   building with the crack model of the CTE procedure (Tabla 14 of the *Condiciones
   técnicas de los procedimientos para la evaluación de la eficiencia energética*): constant

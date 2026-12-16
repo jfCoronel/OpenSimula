@@ -195,18 +195,20 @@ def test_ceiling_thickness():
 @pytest.mark.skipif(not GUIDE_IV.is_file(), reason="no example IV of the DB-HE guide")
 def test_operation_of_a_tertiary_building():
     """Example IV of the DB-HE guide (shop and gym, HULC): the ventilation per m² of
-    floor gives the AIR-CHANGES/HR of the input HULC simulates, with the INF-SCHEDULE
-    and only when occupied; lighting with the power of each space; setpoints all the
-    year; partitions with the interior convective coefficient."""
+    floor (INF-FLOW/AREA × floor area, the flow of the hourly results of HULC), with the
+    INF-SCHEDULE and only when occupied; lighting with the power of each space;
+    setpoints all the year; partitions with the interior convective coefficient."""
     p, _ = read_ctehexml(str(GUIDE_IV), catalogue=CATALOGUE, systems="IDEAL")
     types = {c["name"]: c for c in p["components"] if c["type"] == "Space_type"}
-    spaces = {c["name"]: types[c["spaces_type"]] for c in p["components"] if c["type"] == "Space"}
-    hulc_ach = {"P01_E01": 3.563452, "P01_E03": 4.594059, "P01_E04": 3.475247, "P01_E05": 2.376238,
-                "P01_E06": 3.475248, "P01_E07": 3.475247, "P02_E02": 4.082111, "P02_E03": 3.087976,
-                "P02_E04": 4.082111, "P02_E05": 2.111437}
-    for name, ach in hulc_ach.items():
+    comps = {c["name"]: c for c in p["components"] if c["type"] == "Space"}
+    spaces = {n: types[c["spaces_type"]] for n, c in comps.items()}
+    flow_area = {"P01_E01": 10.53, "P01_E03": 13.92, "P01_E04": 10.53, "P01_E05": 7.2,
+                 "P01_E06": 10.53, "P01_E07": 10.53, "P02_E02": 13.92, "P02_E03": 10.53,
+                 "P02_E04": 13.92, "P02_E05": 7.2}
+    for name, q in flow_area.items():
         vent = spaces[name]["infiltration"].split(" + ")[1]
-        assert float(vent.split("*")[0]) == pytest.approx(ach, rel=1e-5), name
+        ach = float(vent.split("*")[0])
+        assert ach * comps[name]["volume"] / comps[name]["floor_area"] == pytest.approx(q, rel=1e-4), name
         assert vent.endswith("*i*(o>0)")
     assert " + " not in spaces["P01_E02"]["infiltration"]  # AIR-CHANGE: not ventilation
     assert spaces["P01_E04"]["light_density"] == "3.2*l"

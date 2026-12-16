@@ -1728,9 +1728,9 @@ def geometry_to_components(floors, building_name="Edificio",
                                                 space_type_name)
             # Variants of the Space_type for this space, as HULC:
             #  - ventilation per m² of floor (INF-FLOW/AREA, tertiary uses with
-            #    INF-METHOD = CRACK-AIR-CHANGE): air changes INF-FLOW/AREA / net
-            #    height (height - thickness of the ceiling) over the gross volume,
-            #    with the INF-SCHEDULE and only when the space is occupied;
+            #    INF-METHOD = CRACK-AIR-CHANGE): INF-FLOW/AREA × floor area, as air
+            #    changes INF-FLOW/AREA / height over the volume of the space, with
+            #    the INF-SCHEDULE and only when the space is occupied;
             #  - tertiary buildings: lighting with the installed power of the space
             #    (POWER, W/m²) instead of the one of its conditions.
             factors = type_factors.get(sp.get("space_conditions", ""))
@@ -1740,17 +1740,16 @@ def geometry_to_components(floors, building_name="Edificio",
                 changes, suffix = {}, ""
                 q = factors["ventilation"]
                 if q > 0:
-                    net_height = height - _ceiling_thickness(sp, floors, construction_thicknesses)
-                    if net_height <= 0:
-                        net_height = height
-                    vent = f"{q / net_height:.6g}"
+                    # the flow is INF-FLOW/AREA × floor area (as in the results of
+                    # HULC), over the volume of the space (area × height)
+                    vent = f"{q / height:.6g}"
                     if factors["f_inf"]:
                         vent += f"*{factors['f_inf']}"
                     if factors["f_occ"]:
                         vent += f"*({factors['f_occ']}>0)"
                     changes["infiltration"] = f"{base['infiltration']} + {vent}"
                     space_air[sp["nombre"]] = {"vent": vent}
-                    suffix += f"_h{net_height:.4g}"
+                    suffix += f"_h{height:.4g}"
                 power = sp.get("potencia_iluminacion")
                 if not seasons and power is not None and factors["lighting"]:
                     changes["light_density"] = (f"{power:g}*{factors['f_lig']}"
