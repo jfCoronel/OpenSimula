@@ -134,6 +134,10 @@ def extract(case, project):
               "sa": state(s("T_SA"), supply_w, m_su)}
     q_s, q_l = s("Q_sensible") / 1000, s("Q_latent") / 1000
     cooling = q_s < 0 or q_l > 0
+    # The system has one water coil, heating or cooling: the heating (or preheat) coil comes
+    # first and the cooling coil after it, and the coil that is off lets the air pass through.
+    heating_outlet = coil if q_s > 0 else states["ma"]
+    cooling_outlet = coil if cooling else heating_outlet
     rows = [("qh", "", max(q_s, 0), ""),
             ("qcs", "", max(-q_s, 0), ""),
             ("qcl", "", q_l if cooling else 0, ""),
@@ -150,7 +154,7 @@ def extract(case, project):
         rows += [("qzh", "", max(sen, 0), ""), ("qzc", "", max(-sen, 0), ""), ("qzl", "", lat, "")]
         zone_w = last("spaces_1", "abs_humidity") / 1000
         zone_state = state(last("spaces_1", "temperature"), zone_w, None)
-        states.update({"hco": coil, "cco": coil, "z1": zone_state})
+        states.update({"hco": heating_outlet, "cco": cooling_outlet, "z1": zone_state})
         if series == "100":
             states["ra"] = state(zone_state["T"], zone_w, m_ra)
         else:
@@ -164,7 +168,7 @@ def extract(case, project):
         rows += [("qh1", "", s("Q_reheat_0") / 1000, ""), ("qh2", "", s("Q_reheat_1") / 1000, "")]
         return_w = s("w_RA") / 1000
         states.update({
-            "pco": coil, "cco": coil,
+            "pco": heating_outlet, "cco": cooling_outlet,
             "z1s": state(s("T_SA_0"), supply_w, s("m_air_flow_0")),
             "z2s": state(s("T_SA_1"), supply_w, s("m_air_flow_1")),
             "z1": state(last("spaces_1", "temperature"), last("spaces_1", "abs_humidity") / 1000, None),
