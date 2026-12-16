@@ -1588,7 +1588,7 @@ def geometry_to_components(floors, building_name="Edificio",
             elif crack_reference:
                 inf_r, vent_r, origin_r = _resolve_inf_vent(cond_name, _ac_ref)
                 infil = round(inf_r + vent_r, 4)
-                if c.get("tiene_air_changes"):
+                if c.get("tiene_air_changes") and cte_infiltration is None:
                     _rec = (f" (with heat recovery η={float(heat_recovery):.2f})"
                             if heat_recovery else "")
                     print(f"HULC import, {cond_name}: INF-METHOD=CRACK, AIR-CHANGES/HR="

@@ -495,3 +495,30 @@ def test_blinds_of_residential_buildings():
     s = variants["W (shading 0.3 above 300) (blinds)"]
     assert ev(s["shading_factor"], 7, 12, 400) == pytest.approx(0.21)
     assert ev(s["shading_factor"], 7, 12, 100) == pytest.approx(0.7)
+
+
+def test_declared_renewables():
+    """The renewable energy declared in the general data (deducted by HULC in the
+    primary energy, not simulated) is reported and not imported."""
+    from opensimula.importers.hulc.importer import declared_renewables
+    zeros = "Ninguno;Ninguno;" + "0;" * 12
+    general = {"panelFotoVoltaicoAutoConsumido": "56966.00", "contribucionResACS": "0.00",
+               "valoresMensualesELE": "Fotovoltaica insitu;Ninguno;" + "10.0;" * 12 + zeros * 2,
+               "valoresMensualesACS": zeros * 3}
+    r = declared_renewables(general)
+    assert list(r) == ["ELECTRICITY"]
+    assert r["ELECTRICITY"]["annual"] == 56966.0
+    assert r["ELECTRICITY"]["monthly"] == {"Fotovoltaica insitu": [10.0] * 12}
+    general = {"contribucionResACS": "", "valoresMensualesACS": "Solar Térmica ACS;Ninguno;"
+               + "5;" * 12 + zeros}
+    assert declared_renewables(general) == {
+        "DHW": {"annual": 60.0, "monthly": {"Solar Térmica ACS": [5.0] * 12}}}
+    assert declared_renewables({}) == {}
+
+
+@needs_catalogue
+def test_test_building_without_renewables(capsys):
+    _, report = read_ctehexml(str(BUILDING), catalogue=CATALOGUE)
+    assert report["declared_renewables"] == {}
+    out = capsys.readouterr().out
+    assert "renewable" not in out and "is a reference (test pressure)" not in out

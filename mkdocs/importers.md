@@ -249,9 +249,30 @@ substitution system), and in other buildings they are left free floating. In res
 buildings a zone with systems for one service only (e.g. radiators) keeps the ideal system
 for the other one (`report["systems"]["substitution"]`).
 
-With the test building of the importer (an office building in climate zone D3, Madrid) the
-annual heating and cooling demand of OpenSimula is 15 % and 17 % above that of HULC; the
-causes of the difference are being studied.
+### Known limitations
+
+- **Declared renewable energy**: the electricity produced on site
+  (`panelFotoVoltaicoAutoConsumido`, `valoresMensualesELE`) and the contribution to DHW
+  (`contribucionResACS`, `valoresMensualesACS`) that the general data of the file declare,
+  and HULC deducts in the primary energy and the CO₂, are not imported: the importer warns
+  and lists them in `report["declared_renewables"]` (annual and monthly kWh by source).
+  With them, the primary energy, the CO₂ and the C_ep of OpenSimula are higher than those
+  of HULC.
+- **Systems of CALENER-GT**: not imported (see above).
+- **Thermal bridges in buildings of several spaces**: some junctions are measured
+  differently from HULC (see the thermal bridges above).
+- **Demand against HULC**: in test cases simulated in HULC (zone of a single space,
+  10×10×3 m) the heating demand of OpenSimula is 7–12 % above that of HULC in tertiary
+  uses (41.1 against 38.4 kWh/m²) and 11–17 % in residential ones; the cooling of the
+  residential cases is about 30 % below (8.7 against 12.1 kWh/m²). Part of it comes from
+  the methods, which OpenSimula does not change to imitate HULC (ground of ISO 13370
+  instead of a constant temperature, dynamic movable shading, diffuse radiation on the
+  windows); the causes are being studied.
+- **Compare like with like**: the demand of HULC (`ResultadosHorarios`, `NewBDL_O.res`)
+  comes from its demand engine, with the ventilation of the spaces; its final energy,
+  primary energy and CO₂ come from ESTO2, with the outdoor air of the systems. Compare the
+  demand of OpenSimula with ideal systems (`systems="IDEAL"`) with the former and the
+  energy with real systems (`systems="HULC"`) with the latter.
 
 The importer is based on the one written by Emilio Argüeso Camacho for his final degree
 project (TFG) at the Universidad de Sevilla.
