@@ -37,6 +37,12 @@ class Building(Component):
         self._create_LW_matrices_() # LWIG_matrix, LWSUR_matrix
         self._create_K_matrices_() # KS_matrix, KS_inv_matrix, KSZ_matrix, KZS_matrix, KZ_matrix
         self._create_source_lists_() # surfaces with a heat source plane
+        # Openings whose U changes (Opening_type.U_factor): one KS matrix, its inverse
+        # and the responses for each combination of their factors
+        self._variable_U_ = [s for s in self.surfaces if s.parameter("type").value == "Opening"
+                             and s.parameter("opening_type").component.variable_U()]
+        self._K_key_ = tuple(1.0 for _ in self._variable_U_)
+        self._K_states_ = {self._K_key_: self._K_state_()}
 
     def _create_lists_(self):
         project_spaces_list = self.project().component_list(comp_type="Space")
@@ -230,9 +236,29 @@ class Building(Component):
        
 
     # _______________ pre_iteration _______________
+    def _K_state_(self):
+        return {"KS": self.KS_matrix, "KS_inv": self.KS_inv_matrix,
+                "radiant": self._radiant_cache, "source": self._source_cache}
+
+    def _update_KS_(self):
+        """KS matrix of the U of the openings in this time step (Opening_type.U_factor)."""
+        key = tuple(s.U_factor for s in self._variable_U_)
+        if key == self._K_key_:
+            return
+        self._K_key_ = key
+        state = self._K_states_.get(key)
+        if state is None:
+            self._radiant_cache, self._source_cache = {}, {}
+            self._create_K_matrices_()
+            state = self._K_states_[key] = self._K_state_()
+        self.KS_matrix, self.KS_inv_matrix = state["KS"], state["KS_inv"]
+        self._radiant_cache, self._source_cache = state["radiant"], state["source"]
+
     def pre_iteration(self, time_index, date, daylight_saving):
         super().pre_iteration(time_index, date, daylight_saving)
         self._time_i_ = time_index
+        if self._variable_U_:
+            self._update_KS_()
         self._calculate_Q_igsw_(time_index)
         self._calculate_Q_iglw_(time_index)
         self._calculate_Q_dif_(time_index)

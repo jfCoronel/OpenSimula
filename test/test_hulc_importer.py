@@ -459,3 +459,37 @@ def test_thermal_bridges_of_the_test_building():
     assert sum(ua.values()) > 0
     p, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, thermal_bridges=False)
     assert not any("thermal_bridges" in c for c in p["components"] if c["type"] == "Space")
+
+
+def test_blinds_of_residential_buildings():
+    """Blinds of the Condiciones técnicas (Tablas 6 and 13): from 8 to 24 h in the
+    shading period, from 0 to 8 h the rest of the year; g × 0.7 and U modified while
+    actuated; combined with the movable shading of the window; not for doors."""
+    from opensimula.importers.hulc.importer import _blind_variants, blinds_U_factor
+    comps = [{"type": "Glazing", "name": "g", "U": 2.0},
+             {"type": "Frame", "name": "f", "thermal_resistance": 0.33},
+             {"type": "Opening_type", "name": "W", "glazing": "g", "frame": "f",
+              "glazing_fraction": 0.8, "frame_fraction": 0.2},
+             {"type": "Opening_type", "name": "W (shading 0.3 above 300)", "glazing": "g",
+              "frame": "f", "glazing_fraction": 0.8, "frame_fraction": 0.2,
+              "shading_factor": "0.3 if 6 <= month <= 9 and E_sol > 300 else 1"},
+             {"type": "Opening_type", "name": "door", "glazing": "g", "frame": "f",
+              "glazing_fraction": 0.0, "frame_fraction": 1.0}]
+    openings = [{"type": "Opening", "name": n, "opening_type": t} for n, t in
+                (("o1", "W"), ("o2", "W"), ("o3", "W (shading 0.3 above 300)"), ("o4", "door"))]
+    variants = {v["name"]: v for v in _blind_variants(openings, comps, (6, 9))}
+    assert [o["opening_type"] for o in openings] == [
+        "W (blinds)", "W (blinds)", "W (shading 0.3 above 300) (blinds)", "door"]
+    U = 0.8 * 2.0 + 0.2 / (0.33 + 0.17)
+    assert blinds_U_factor(U) == pytest.approx(0.70 + 0.30 / (1 + 0.165 * U))
+
+    def ev(expression, month, hour, E_sol=0.0):
+        return eval(expression, {}, {"month": month, "hour": hour, "E_sol": E_sol})
+
+    w = variants["W (blinds)"]
+    for month, hour, on in ((7, 12, True), (7, 3, False), (1, 3, True), (1, 12, False), (9, 23.5, True)):
+        assert ev(w["shading_factor"], month, hour) == (0.7 if on else 1)
+        assert ev(w["U_factor"], month, hour) == (pytest.approx(blinds_U_factor(U), abs=1e-4) if on else 1)
+    s = variants["W (shading 0.3 above 300) (blinds)"]
+    assert ev(s["shading_factor"], 7, 12, 400) == pytest.approx(0.21)
+    assert ev(s["shading_factor"], 7, 12, 100) == pytest.approx(0.7)

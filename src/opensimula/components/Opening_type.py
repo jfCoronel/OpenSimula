@@ -23,6 +23,9 @@ class Opening_type(Component):
         # Movable shading (blinds, awnings...): fraction of the solar radiation on the
         # opening that goes through it, an expression of month, hour, T_ext, E_sol
         self.add_parameter(Parameter_math_exp("shading_factor", "1", "frac"))
+        # Shutters, blinds... that change the conduction of the opening: factor of its
+        # thermal transmittance (U), an expression of month, hour, T_ext, E_sol
+        self.add_parameter(Parameter_math_exp("U_factor", "1", "frac"))
 
     def check(self):
         errors = super().check()
@@ -50,6 +53,10 @@ class Opening_type(Component):
             self._constant_shading_ = min(max(float(self.parameter("shading_factor").value), 0.0), 1.0)
         except ValueError:
             self._constant_shading_ = None
+        try:
+            self._constant_U_factor_ = max(float(self.parameter("U_factor").value), 1e-6)
+        except ValueError:
+            self._constant_U_factor_ = None
 
     def _calc_thermal_resistance(self):
         f_glazing = self.parameter("glazing_fraction").value
@@ -78,7 +85,8 @@ class Opening_type(Component):
 
         Args:
             month (int): month (1-12)
-            hour (float): hour of the day (0-24)
+            hour (float): hour of the day (0-24), official time (with the daylight saving
+                of the project, as the schedules)
             T_ext (float): outdoor dry bulb temperature (°C)
             E_sol (float): solar irradiance on the opening (W/m²), direct and diffuse,
                 with the shadows of the obstacles and the setback
@@ -91,6 +99,29 @@ class Opening_type(Component):
             return self._constant_shading_
         value = expression.evaluate({"month": month, "hour": hour, "T_ext": T_ext, "E_sol": E_sol})
         return min(max(float(value), 0.0), 1.0)
+
+    def U_factor(self, month, hour, T_ext, E_sol):
+        """Factor of the thermal transmittance of the opening (shutters, blinds...).
+
+        Args:
+            month (int): month (1-12)
+            hour (float): hour of the day (0-24), official time (with the daylight saving
+                of the project, as the schedules)
+            T_ext (float): outdoor dry bulb temperature (°C)
+            E_sol (float): solar irradiance on the opening (W/m²)
+
+        Returns:
+            float: factor of U, greater than 0
+        """
+        if self._constant_U_factor_ is not None:
+            return self._constant_U_factor_
+        value = self.parameter("U_factor").evaluate(
+            {"month": month, "hour": hour, "T_ext": T_ext, "E_sol": E_sol})
+        return max(float(value), 1e-6)
+
+    def variable_U(self):
+        """True if the thermal transmittance of the opening changes with time."""
+        return self._constant_U_factor_ is None or self._constant_U_factor_ != 1
 
     def thermal_resistance(self):
         return self._thermal_resistance
