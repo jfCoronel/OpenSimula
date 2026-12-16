@@ -388,3 +388,74 @@ def test_infiltration_of_the_test_building():
     assert flow == pytest.approx(102.0, rel=0.01)
     p, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, infiltration=0.5)
     assert not any("_inf" in c["name"] for c in p["components"] if c["type"] == "Space_type")
+
+
+def _box(space, z=0.0, floor="UNDERGROUND", roof="EXTERIOR", window=False):
+    """Surfaces of a 10x10x3 m space as the importer writes them (walls of HULC)."""
+    def wall(name, ref, azimuth):
+        return {"type": "Building_surface", "name": f"{space}_{name}", "surface_type": "EXTERIOR",
+                "spaces": [space], "shape": "RECTANGLE", "width": 10, "height": 3,
+                "ref_point": [ref[0], ref[1], z], "azimuth": azimuth, "altitude": 0}
+    comps = [wall("W", (0, 10), -90), wall("S", (0, 0), 0), wall("E", (10, 0), 90),
+             wall("N", (10, 10), 180)]
+    for name, typ, ref, alt in (("floor", floor, [0, 10, z], -90), ("roof", roof, [0, 0, z + 3], 90)):
+        if typ:
+            comps.append({"type": "Building_surface", "name": f"{space}_{name}", "surface_type": typ,
+                          "spaces": [space], "shape": "RECTANGLE", "width": 10, "height": 10,
+                          "ref_point": ref, "azimuth": 0, "altitude": alt})
+    if window:
+        comps.append({"type": "Opening", "name": f"{space}_win", "surface": f"{space}_S",
+                      "shape": "RECTANGLE", "width": 2, "height": 2, "ref_point": [4, 0.5]})
+    return comps
+
+
+PSI = {"roof": 0.4, "ground_floor": 0.3, "exterior_floor": 0.6, "slab_front": 0.5,
+       "convex_corner": 0.1, "concave_corner": -0.1, "lintel": 0.7, "jamb": 0.2, "sill": 0.35}
+
+
+def test_thermal_bridges_of_a_box():
+    """Lengths of HULC (newbdl_o.inp of the TB cases): roof 40, ground 40, corners 12,
+    window 2x2; half of the junctions for the walls, the openings complete."""
+    from opensimula.importers.hulc.thermal_bridges import space_ua
+    ua, lengths = space_ua(_box("S1", window=True), PSI, {"S1"})["S1"]
+    assert lengths["roof"] == pytest.approx(40)
+    assert lengths["ground_floor"] == pytest.approx(40)
+    assert lengths["convex_corner"] == pytest.approx(12)
+    assert lengths["slab_front"] == lengths["concave_corner"] == lengths["exterior_floor"] == 0
+    assert (lengths["lintel"], lengths["sill"], lengths["jamb"]) == (2, 2, 4)
+    expected = 0.5 * (0.4 * 40 + 0.3 * 40 + 0.1 * 12 * 2) + 0.7 * 2 + 0.35 * 2 + 0.2 * 4
+    assert ua == pytest.approx(expected)
+    # floor over the outdoor air; not habitable: nothing
+    ua, lengths = space_ua(_box("S1", floor="EXTERIOR"), PSI, {"S1"})["S1"]
+    assert lengths["exterior_floor"] == pytest.approx(40)
+    assert space_ua(_box("S1"), PSI, set()) == {}
+
+
+def test_thermal_bridges_of_two_floors():
+    """Slab fronts between the walls of two stacked spaces: half for each one."""
+    from opensimula.importers.hulc.thermal_bridges import space_ua
+    comps = _box("S1", roof=None) + _box("S2", z=3, floor=None)
+    result = space_ua(comps, PSI, {"S1", "S2"})
+    for space, other in (("S1", "ground_floor"), ("S2", "roof")):
+        ua, lengths = result[space]
+        assert lengths["slab_front"] == pytest.approx(20)  # 40 m shared by the two
+        assert lengths[other] == pytest.approx(40)
+        assert ua == pytest.approx(0.5 * (PSI[other] * 40 + 0.5 * 40 + 0.1 * 12 * 2))
+
+
+def test_psi_of_the_thermal_bridges():
+    from opensimula.importers.hulc.thermal_bridges import bridge_psi
+    objects = [{"type": "THERMAL-BRIDGE", "name": "UNION_CUBIERTA", "props": {"TTL": "0.45"}},
+               {"type": "THERMAL-BRIDGE", "name": "ESQUINA_CONVEXA_CERRAMIENTO", "props": {"TTL": "0.08"}},
+               {"type": "THERMAL-BRIDGE", "name": "PILAR", "props": {"TTL": "1.0"}}]
+    psi = bridge_psi(objects)
+    assert psi["roof"] == 0.45 and psi["convex_corner"] == 0.08 and psi["jamb"] == 0
+
+
+@needs_catalogue
+def test_thermal_bridges_of_the_test_building():
+    p, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE)
+    ua = {c["name"]: c.get("thermal_bridges", 0) for c in p["components"] if c["type"] == "Space"}
+    assert sum(ua.values()) > 0
+    p, _ = read_ctehexml(str(BUILDING), catalogue=CATALOGUE, thermal_bridges=False)
+    assert not any("thermal_bridges" in c for c in p["components"] if c["type"] == "Space")
