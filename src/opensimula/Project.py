@@ -46,6 +46,7 @@ class Project(Parameter_container):
         self.add_parameter(Parameter_int("time_step", 3600, "s", min=1))
         self.add_parameter(Parameter_int("n_time_steps", 8760, min=1))
         self.add_parameter(Parameter_string("initial_time", "01/01/2001 00:00:00"))
+        self.add_parameter(Parameter_int("warm_up_days", 0, "day", min=0))
         self.add_parameter(Parameter_boolean("daylight_saving", False))
         self.add_parameter(
             Parameter_string("daylight_saving_start_time", "25/03/2001 02:00:00")
@@ -68,6 +69,7 @@ class Project(Parameter_container):
         self.add_parameter(Parameter_float("albedo", 0.2, "frac", min=0, max=1))
 
         self._sim_ = sim
+        self._warm_up_steps_ = 0
         self._components_ = []
         self._components_dict_ = {}  # name -> component index, see component()
         sicro.SetUnitSystem(sicro.SI)
@@ -508,12 +510,20 @@ class Project(Parameter_container):
         converges (at most `n_max_iteration`) and the post-iteration. Results are stored in
         the variables of the components.
 
+        With `warm_up_days` > 0 the days before `initial_time` are simulated first
+        (warm-up, to start from the thermal state of the building instead of the
+        initial temperatures) and their results are dropped: the variables keep only
+        the `n_time_steps` of the simulation period. The weather file wraps around the
+        year (typical year), so a simulation starting on 1 January warms up with the
+        end of December.
+
         The progress is printed with a tqdm bar; `progress` reports it elsewhere as well,
         such as a progress bar of a notebook or an app.
 
         Args:
             progress (callable, optional): called after each time step as
-                `progress(step, n_time_steps)`, with step from 1 to n_time_steps.
+                `progress(step, total)`, with step from 1 to total, the number of time
+                steps including the warm-up.
                 Defaults to None.
             shadow_progress (callable, optional): called while the shadows are
                 calculated before the time steps (with shadow_calculation other
@@ -525,6 +535,10 @@ class Project(Parameter_container):
             self.parameter("initial_time").value, "%d/%m/%Y %H:%M:%S"
         )
         delta_t = self.parameter("time_step").value
+        n_warm = round(self.parameter("warm_up_days").value * 86400 / delta_t)
+        self._warm_up_steps_ = n_warm
+        n_total = n + n_warm
+        date = date - dt.timedelta(0, n_warm * delta_t)  # start of the warm-up
         date = date + dt.timedelta(0, delta_t / 2)  # Centered in the interval
         if self.parameter("daylight_saving").value:
             date_dls_start = dt.datetime.strptime(
@@ -561,17 +575,23 @@ class Project(Parameter_container):
             self.create_3D_environment(self.env_3D)
             self._sim_.message(Message("Calculating solar direct shadows ...", "CONSOLE"))
             self.env_3D.calculate_solar_tables(progress=shadow_progress)
-        self._pre_simulation_(n, delta_t)
-        self._sim_df = pd.DataFrame({"dates": self.dates()})
+        self._pre_simulation_(n_total, delta_t)
+        dates = self.dates()
+        if n_warm > 0:
+            warm_dates = [dates[0] - dt.timedelta(0, k * delta_t) for k in range(n_warm, 0, -1)]
+            dates = np.concatenate([np.array(warm_dates, dtype=object), dates])
+        self._sim_df = pd.DataFrame({"dates": dates})
         self._sim_df["n_iterations"] = 0
         self._sim_df["last_component"] = "None"
         self._sim_df["converged"] = True
 
+        warm_text = (f" (warm-up of {self.parameter('warm_up_days').value} days)"
+                     if n_warm > 0 else "")
         self._sim_.message(
-            Message(f"Simulating {self.parameter('name').value}: ...", "CONSOLE")
+            Message(f"Simulating {self.parameter('name').value}{warm_text}: ...", "CONSOLE")
         )
 
-        tq = trange(n, unit="step", colour="blue")
+        tq = trange(n_total, unit="step", colour="blue")
         for i in tq:
             daylight_saving = False
             if self.parameter("daylight_saving").value:
@@ -599,8 +619,12 @@ class Project(Parameter_container):
             self._post_iteration_(i, date, daylight_saving, converge)
             date = date + dt.timedelta(0, delta_t)
             if progress is not None:
-                progress(i + 1, n)
+                progress(i + 1, n_total)
 
+        if n_warm > 0:  # results of the warm-up dropped
+            for comp in self._ordered_component_list_:
+                comp._drop_warm_up_(n_warm)
+            self._sim_df = self._sim_df.iloc[n_warm:].reset_index(drop=True)
         n_not_converged = (
             len(self._sim_df["converged"]) - self._sim_df["converged"].sum()
         )

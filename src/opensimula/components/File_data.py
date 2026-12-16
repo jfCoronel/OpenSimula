@@ -91,10 +91,12 @@ class File_data(Component):
         if self.parameter("file_step").value == "SIMULATION":
             # one row per time step, from the first row of the file for every column,
             # starting again from the first row if the file is shorter than the simulation
+            # (the warm-up of the project, before the first time step, takes the last rows)
             n = len(self._df_)
+            n_warm = self.project()._warm_up_steps_
             for i, var in enumerate(self._variables_.values()):
                 for j in range(n_time_steps):
-                    var.values[j] = self.data_array[j % n][i]
+                    var.values[j] = self.data_array[(j - n_warm) % n][i]
         elif self.parameter("file_step").value == "OWN":
             n = len(self._df_)
             self._initial_date_ = dt.datetime.strptime(

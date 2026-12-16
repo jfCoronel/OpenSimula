@@ -262,6 +262,19 @@ class Component(Parameter_container):
         for key, var in self._variables_.items():
             var.initialise(n_time_steps)
 
+    def _drop_warm_up_(self, n_steps):
+        """Drop the first time steps (warm-up) from the results, before post_simulation()
+
+        The base method drops them from every variable. Components that keep other
+        arrays with one value per time step override it and call it.
+
+        Args:
+            n_steps (int): number of time steps of the warm-up
+        """
+        for var in self._variables_.values():
+            if var.values is not None:
+                var.values = var.values[n_steps:].copy()
+
     def post_simulation(self):
         """Finish the component after the time loop of the simulation"""
         pass

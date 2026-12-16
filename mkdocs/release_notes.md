@@ -4,6 +4,10 @@ This is the list of changes to opensimula between each release. For full details
 
 ### Unreleased
 
+#### Added
+
+- `Project.warm_up_days` (core): days simulated before `initial_time` to warm up the building, whose results are dropped (variables, dates and indicators keep only the simulation period). They are the days that precede the start, whatever the date; before 1 January the weather wraps around the year. Without warm-up the walls, floors and zones start at `Building.initial_temperature` (20 °C): in a test office building simulated in HULC, the January heating goes from 5.9 to 7.9 kWh/m² with 31 days of warm-up (HULC 7.5). The default, 0, keeps the results unchanged.
+
 #### Changed
 
 - HULC importer, infiltration as HULC computes it (`opensimula.importers.hulc.infiltration`): one constant flow for the building with the crack model of the CTE procedure (constant wind of 2.8 m/s, envelope of the conditioned zone with its permeability and the `INF-COEF` of the windows, pressure coefficients of Tabla 14, density at the altitude; in residential buildings the ventilation is an extraction with admission openings), spread over the habitable spaces by net volume. In tertiary uses it only enters while the space is empty; in residential ones all the year, with 4 air changes in the summer nights. Before, the habitable spaces got the `AIR-CHANGES/HR` of the conditions divided by 20 (or 0.33 air changes per hour) times the infiltration schedule, which in tertiary uses is the ventilation schedule (no infiltration at night). Found with test cases simulated in HULC: the model reproduces their flows within 2 % (T1: 88.3 m³/h against 87.0; the residential one with 36 l/s of ventilation 165.5 against 164.5).
