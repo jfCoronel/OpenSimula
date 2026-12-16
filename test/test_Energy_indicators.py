@@ -170,3 +170,29 @@ def test_check_sizes():
                                    "extra_expressions": ["1"]}]})
     errors = [m.text for m in pro.check() if m.level == "ERROR"]
     assert any("extra_services" in t for t in errors)
+
+
+def test_factors_of_2027():
+    """factors_document "CEE_2027": the national factors in force from 21/02/2027
+    (Tabla 1 of the documento reconocido), whatever the region."""
+    from opensimula.energy import FACTORS_2027, conversion_factors
+    assert conversion_factors("CANARIAS", "CEE_2027") == conversion_factors("PENINSULA", "CEE_2027")
+    assert FACTORS_2027["ELECTRICITY"] == (1.17, 0.08, 0.02)
+    assert FACTORS_2027["NATURAL_GAS"] == (0.0, 1.10, 0.22)
+    with pytest.raises(ValueError):
+        conversion_factors("PENINSULA", "OTHER")
+    reports = {}
+    for document in ("RITE_2016", "CEE_2027"):
+        pro = simulate("05_ideal_system", days=7, indicators={
+            "equipment_carrier": "NATURAL_GAS", "conversion_factors": "CANARIAS",
+            "factors_document": document})
+        reports[document] = pro.component("energy").report()
+    r = reports["CEE_2027"]
+    gas = r.annual.loc["TOTAL", "NATURAL_GAS"]
+    el = r.annual.loc["TOTAL", "ELECTRICITY"]
+    assert gas > 0 and el > 0
+    assert r.summary["primary_nren"] == pytest.approx(gas * 1.10 + el * 0.08)
+    ren = r.indicators.loc["TOTAL", "Primary ren [kWh]"]
+    assert ren >= el * 1.17 - 1e-6  # plus the ambient energy of heat pumps, if any
+    assert r.indicators.loc["TOTAL", "CO2 [kg]"] == pytest.approx(gas * 0.22 + el * 0.02)
+    assert reports["RITE_2016"].summary["primary_nren"] > r.summary["primary_nren"]

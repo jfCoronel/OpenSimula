@@ -67,7 +67,7 @@ FACTOR_REGIONS = {"las palmas": "CANARIAS", "santa cruz de tenerife": "CANARIAS"
                   "ceuta": "CEUTA_MELILLA", "melilla": "CEUTA_MELILLA"}
 
 
-def indicator_components(space_types, general_data):
+def indicator_components(space_types, general_data, factors_document="RITE_2016"):
     """Energy_indicators, Comfort_indicators and CTE_compliance of a HULC project, as
     the rating of HULC: the reference area is that of the habitable spaces (TYPE
     CONDITIONED or UNCONDITIONED), the hours outside setpoint those of the
@@ -78,6 +78,8 @@ def indicator_components(space_types, general_data):
         space_types (dict): {space: HULC TYPE}.
         general_data (dict): general data of the file (zonaClimatica, provincia,
             tipoUso).
+        factors_document (str): document of the conversion factors (Energy_indicators
+            ``factors_document``: "RITE_2016" or "CEE_2027").
 
     Returns:
         list: the three component dicts ("energy", "comfort", "cte").
@@ -93,7 +95,8 @@ def indicator_components(space_types, general_data):
         {"type": "Energy_indicators", "name": "energy",
          "description": "Energy of the building (HULC rating): habitable spaces",
          "zones": habitable,
-         "conversion_factors": FACTOR_REGIONS.get(province, "PENINSULA")},
+         "conversion_factors": FACTOR_REGIONS.get(province, "PENINSULA"),
+         "factors_document": factors_document},
         {"type": "Comfort_indicators", "name": "comfort",
          "description": "Hours outside setpoint of the conditioned spaces", "zones": conditioned,
          "tolerance": 1},
@@ -344,7 +347,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                   systems="IDEAL",
                   indicators=True,
                   thermal_bridges=True,
-                  residential_blinds=True):
+                  residential_blinds=True,
+                  factors_document="RITE_2016"):
     """Read a HULC .ctehexml file and return an OpenSimula project dictionary.
 
     Args:
@@ -433,6 +437,9 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             the year (100 %); while actuated, without data of the device, solar factor
             × 0.7 and U × (0.70 + 0.30/(1 + 0.165 U)). A variant of the opening type of
             each window, `<type> (blinds)`, with `shading_factor` and `U_factor`.
+        factors_document (str): Conversion factors of the indicators: "RITE_2016"
+            (documento reconocido del RITE) or "CEE_2027" (documento reconocido of the
+            factors in force from 21/02/2027).
 
     Returns:
         tuple: (project, report), the OpenSimula project dictionary and a
@@ -903,7 +910,7 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         if indicators and include_hvac:
             space_types = {sp["nombre"]: sp.get("tipo", "") for floor in floors
                            for sp in floor["espacios"]}
-            components.extend(indicator_components(space_types, general_data))
+            components.extend(indicator_components(space_types, general_data, factors_document))
         n_geometry = dict(Counter(c["type"] for c in geometry_components))
         n_geometry["Construction_underground_copies"] = len(copies)
         if variants:

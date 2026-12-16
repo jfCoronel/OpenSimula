@@ -22,6 +22,7 @@ from opensimula.energy import (
     Energy_report,
     Energy_use,
     conversion_factors,
+    FACTOR_DOCUMENTS,
 )
 
 CONSUMER_TYPES = [
@@ -48,8 +49,8 @@ class Energy_indicators(Component):
     It adds up what the consumers report (`get_energy_use()`: systems, water
     generators, plants and circuits, and the lighting and equipment of the zones),
     plus extra uses given as expressions (e.g. domestic hot water), and converts the
-    final energy with the factors of a region (documento reconocido del RITE, 2016)
-    or custom ones. It is neutral: no rules of a regulation (a CTE_compliance
+    final energy with the factors of a region (documento reconocido del RITE, 2016),
+    the national ones of 2027 (`factors_document` "CEE_2027") or custom ones. It is neutral: no rules of a regulation (a CTE_compliance
     component will apply them on top of it).
 
     Its variables are hourly powers (W; CO2 in kg/h) by carrier and service, with
@@ -70,6 +71,8 @@ class Energy_indicators(Component):
         self.add_parameter(Parameter_options("equipment_carrier", "ELECTRICITY", FINAL_CARRIERS))
         self.add_parameter(Parameter_options(
             "conversion_factors", "PENINSULA", list(ELECTRICITY_FACTORS)))
+        self.add_parameter(Parameter_options(
+            "factors_document", "RITE_2016", FACTOR_DOCUMENTS))
         self.add_parameter(Parameter_options_list("custom_carriers", [], FINAL_CARRIERS))
         self.add_parameter(Parameter_float_list("custom_fp_ren", [], "frac", min=0))
         self.add_parameter(Parameter_float_list("custom_fp_nren", [], "frac", min=0))
@@ -139,7 +142,8 @@ class Energy_indicators(Component):
 
     def factors(self):
         """Conversion factors used: {carrier: (fp_ren, fp_nren, kg CO2 per kWh)}."""
-        factors = conversion_factors(self.parameter("conversion_factors").value)
+        factors = conversion_factors(self.parameter("conversion_factors").value,
+                                     self.parameter("factors_document").value)
         p = self.parameter
         for i, carrier in enumerate(p("custom_carriers").value):
             factors[carrier] = (p("custom_fp_ren").value[i], p("custom_fp_nren").value[i],
@@ -313,7 +317,9 @@ class Energy_indicators(Component):
         indicators.index.name = "service"
 
         hypotheses = {
-            "factors": self.parameter("conversion_factors").value
+            "factors": (self.parameter("conversion_factors").value
+                        if self.parameter("factors_document").value == "RITE_2016"
+                        else self.parameter("factors_document").value)
             + (" + custom" if self.parameter("custom_carriers").value else ""),
             "water_transport": water_transport,
             "air_transport": air_transport,

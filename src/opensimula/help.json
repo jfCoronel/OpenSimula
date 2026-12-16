@@ -953,7 +953,7 @@
     "conversion_factors": {
      "anchor": "energy_indicators-conversion_factors",
      "page": "component_list_utils/",
-     "text": "Region of the factors of the documento reconocido del RITE \"Factores de emisión de CO₂ y coeficientes de paso a energía primaria\" (2016), table below. NATIONAL and EXTRAPENINSULAR are for statistics only.",
+     "text": "Region: of the factors of the documento reconocido del RITE \"Factores de emisión de CO₂ y coeficientes de paso a energía primaria\" (2016), table below. NATIONAL and EXTRAPENINSULAR are for statistics only. It is also the territory of the building for CTE_compliance (limits of the extrapeninsular territories), whatever the factors_document.",
      "unit": ""
     },
     "custom_CO2": {
@@ -1002,6 +1002,12 @@
      "anchor": "energy_indicators-extra_services",
      "page": "component_list_utils/",
      "text": "Service of each extra use, e.g. \"DHW\".",
+     "unit": ""
+    },
+    "factors_document": {
+     "anchor": "energy_indicators-factors_document",
+     "page": "component_list_utils/",
+     "text": "Document of the conversion factors: \"RITE_2016\", the documento reconocido del RITE (in force since 14/01/2016, by region); \"CEE_2027\", the documento reconocido \"Factores de conversión entre energía primaria/final y emisiones\" (CEE-PDR-2026/01, in force from 21/02/2027 together with the new Condiciones técnicas), national values for every region (second table below).",
      "unit": ""
     },
     "input_variables": {
