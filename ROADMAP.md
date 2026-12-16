@@ -53,8 +53,8 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 
 ## Where things stand (2026-12-16): 0.14.0 released
 
-- **v0.14.0**: GitHub release `v0.14.0`; PyPI and the Zenodo version DOI (CITATION) by
-  the user. Checks before the release: 445 tests, `validate.py --check` full 0 changed,
+- **v0.14.0**: GitHub release `v0.14.0`, PyPI (the user, checked: wheel and sdist), Zenodo version DOI 10.5281/zenodo.25289400 in CITATION. Checks
+  before the release: 445 tests, `validate.py --check` full 0 changed,
   mkdocs without warnings, the 11 examples and the GUI simulate.
 - HULC test cases (`test/data/hulc/local/casos/`, T*/R*/TB*, T1S/R2S with systems):
   heating OS vs HULC +7–12 % tertiary, +11–17 % residential; residential cooling ~30 %
