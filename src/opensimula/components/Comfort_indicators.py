@@ -93,6 +93,10 @@ class Comfort_indicators(Component):
             var_dic = self.get_parameter_variable_dictionary(time_index)
             self._period[time_index] = self.parameter("period").evaluate(var_dic) != 0
 
+    def _drop_warm_up_(self, n_steps):
+        super()._drop_warm_up_(n_steps)
+        self._period = self._period[n_steps:].copy()
+
     def post_simulation(self):
         super().post_simulation()
         total = np.zeros(len(self._period))

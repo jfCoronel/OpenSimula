@@ -162,6 +162,10 @@ class Energy_indicators(Component):
             for i in range(len(self._extra)):
                 self._extra[i, time_index] = self.parameter("extra_expressions").evaluate(i, var_dic)
 
+    def _drop_warm_up_(self, n_steps):
+        super()._drop_warm_up_(n_steps)
+        self._extra = self._extra[:, n_steps:].copy()
+
     def post_simulation(self):
         super().post_simulation()
         uses = self._uses()
