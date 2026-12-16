@@ -2,7 +2,9 @@
 
 This is the list of changes to opensimula between each release. For full details, see the commit logs.
 
-### Unreleased
+### 0.14.0 (December 16, 2026)
+
+Toward the procedures of the CTE (*Condiciones técnicas de los procedimientos para la evaluación de la eficiencia energética*) and HULC: in the core, thermal bridges of the spaces, warm-up days, a U factor of the openings (shutters, blinds) and the conversion factors of 2027; in the HULC importer, the infiltration of the CTE, the thermal bridges, the blinds of residential buildings, the outdoor air of the systems as ESTO2 takes it, and several corrections found with test cases simulated in HULC. Projects of 0.13.3 run unchanged; their results change only where the `shading_factor` of an `Opening_type` depends on `hour` in a project with `daylight_saving`, and in the limit of the hours outside setpoint of `CTE_compliance` for buildings of other uses (see Changed and Fixed). Projects imported from HULC change (see the entries of the importer).
 
 #### Added
 

@@ -1147,7 +1147,7 @@ wheels = [
 
 [[package]]
 name = "opensimula"
-version = "0.13.3"
+version = "0.14.0"
 source = { editable = "." }
 dependencies = [
     { name = "anywidget" },

@@ -44,9 +44,27 @@ the maintainer, not end users — it is not part of the published docs (`mkdocs/
 - **0.13.3**: windows compared hour by hour with HULC: MET weather read as hour ending
   and setback within ±180° (#123, core), HULC building shades, overhangs and fins of the
   windows and official time (#124). **Released 2026-12-11**.
+- **0.14.0**: toward the CTE procedures (Condiciones técnicas) and HULC: core
+  `Space.thermal_bridges`, `Project.warm_up_days`, `Opening_type.U_factor`,
+  `Energy_indicators.factors_document` (CEE_2027); HULC importer: CTE infiltration (crack
+  model), thermal bridges, residential blinds, INF-FLOW/AREA flow, ESTO2 air rule,
+  declared renewables warning, HayConAutDisSomMov SI/NO (#127–#138). **Released 2026-12-16**.
 - IDF importer (phase 1) after HULC.
 
-## Where things stand (2026-12-11, night): 0.13.3 released
+## Where things stand (2026-12-16): 0.14.0 released
+
+- **v0.14.0**: GitHub release `v0.14.0`; PyPI and the Zenodo version DOI (CITATION) by
+  the user. Checks before the release: 445 tests, `validate.py --check` full 0 changed,
+  mkdocs without warnings, the 11 examples and the GUI simulate.
+- HULC test cases (`test/data/hulc/local/casos/`, T*/R*/TB*, T1S/R2S with systems):
+  heating OS vs HULC +7–12 % tertiary, +11–17 % residential; residential cooling ~30 %
+  below; T1S heating electricity 23.9 vs 23.85 with the ESTO2 rule.
+- Next (after the release): import the declared renewables and the monthly EPB balance;
+  readers of the certification XML, NewBDL_DS_OBJ.Res, NewBDL_O.res and DATOS_CTEEPBD.TXT;
+  residential cooling; diffuse radiation on windows; CALENER-GT; IDF importer; JOSS
+  (only with the user's OK).
+
+## Where things stood (2026-12-11, night): 0.13.3 released
 
 - **v0.13.3** (#125): PyPI (the user, checked: wheel and sdist), GitHub release
   `v0.13.3`, Zenodo version DOI 10.5281/zenodo.25091023 in CITATION.
