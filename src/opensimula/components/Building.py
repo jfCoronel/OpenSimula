@@ -297,8 +297,8 @@ class Building(Component):
                 self.spaces[i].variable("infiltration_flow").values[time_i]
                 * self.props["RHO_A"]
                 * self.props["C_PA"]
-                * self._file_met_.variable("temperature").values[time_i]
-            )
+                + self.spaces[i].parameter("thermal_bridges").value  # steady state, W/K
+            ) * self._file_met_.variable("temperature").values[time_i]
 
     def _update_K_matrices_(self, time_i):
         self.KZFIN_matrix = self.KZ_matrix.copy()
@@ -309,6 +309,7 @@ class Building(Component):
                 self.spaces[i].variable("infiltration_flow").values[time_i]
                 * self.props["RHO_A"]
                 * self.props["C_PA"]
+                + self.spaces[i].parameter("thermal_bridges").value
             )
     
     def _calculate_Q_dir_(self, time_i):

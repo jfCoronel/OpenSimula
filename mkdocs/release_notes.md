@@ -6,6 +6,7 @@ This is the list of changes to opensimula between each release. For full details
 
 #### Added
 
+- `Space.thermal_bridges` (core): heat transfer coefficient of the thermal bridges of the space (Σ ψ·L + Σ χ, W/K), in steady state between the outdoor air and the air of the space, as the CTE procedures and HULC take them; the heat goes to the new variable `thermal_bridges_heat`. Default 0: results unchanged.
 - `Project.warm_up_days` (core): days simulated before `initial_time` to warm up the building, whose results are dropped (variables, dates and indicators keep only the simulation period). They are the days that precede the start, whatever the date; before 1 January the weather wraps around the year. Without warm-up the walls, floors and zones start at `Building.initial_temperature` (20 °C): in a test office building simulated in HULC, the January heating goes from 5.9 to 7.9 kWh/m² with 31 days of warm-up (HULC 7.5). The default, 0, keeps the results unchanged.
 
 #### Changed

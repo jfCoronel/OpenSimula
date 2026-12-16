@@ -4599,6 +4599,12 @@
      "text": "Reference to the \"Space_type\" component that defines its occupational and functional characteristics.",
      "unit": ""
     },
+    "thermal_bridges": {
+     "anchor": "space-thermal_bridges",
+     "page": "component_list_building/",
+     "text": "Heat transfer coefficient of the linear and point thermal bridges of the space (Σ ψ·L + Σ χ), in steady state between the outdoor air (temperature of the weather file) and the air of the space. They are not included in the surfaces, whose conduction is one-dimensional.",
+     "unit": "W/K"
+    },
     "volume": {
      "anchor": "space-volume",
      "page": "component_list_building/",
@@ -4720,6 +4726,12 @@
      "page": "component_list_building/",
      "text": "Space dry air temperature.",
      "unit": "°C"
+    },
+    "thermal_bridges_heat": {
+     "anchor": "space-var-thermal_bridges_heat",
+     "page": "component_list_building/",
+     "text": "Sensible heat through the thermal bridges from outdoor (thermal_bridges × (T_ext − T)), negative when the space loses heat.",
+     "unit": "W"
     },
     "u_system_latent_heat": {
      "anchor": "space-var-u_system_latent_heat",
