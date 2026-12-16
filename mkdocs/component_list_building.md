@@ -330,6 +330,7 @@ After the simulation we will have the following variables of this component, all
 - __E_dir_tra, E_dif_tra__ [W/m²]: Direct and diffuse solar radiation transmitted through the opening.
 - __theta_sun__ [°]: Angle of incidence of the sun on the opening.
 - __shading_factor__ [frac]: Movable shading factor of its opening type (`shading_factor`): fraction of the solar radiation on the opening that reaches it (exterior openings).
+- __U_factor__ [frac]: Factor of the thermal transmittance of its opening type (`U_factor`).
 - __E_ref__ [W/m²]: Solar radiation incident on the interior side of an exterior opening: the solar radiation that entered the space and is distributed over its surfaces.
 - __E_ref_tra__ [W/m²]: Part of E_ref transmitted back to the outside through the opening.
 - __q_cv0, q_cv1__ [W/m²]: Convective heat flux at the surfaces.

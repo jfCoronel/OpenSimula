@@ -113,6 +113,15 @@ The operation follows the rules of the HULC simulation:
   no shading. OpenSimula always simulates the device dynamically: the fixed seasonal
   factors HULC applies in residential buildings (its option "factores fijos") are not
   reproduced.
+- **Blinds of residential buildings** (`residential_blinds=True`): the blinds
+  ("elementos de oscurecimiento") that the Condiciones técnicas of the evaluation
+  procedures make mandatory in residential buildings (Tablas 6 and 13): actuated from 8 to
+  24 h in the shading period of the general data (30 % of the window darkened) and from
+  0 to 8 h the rest of the year (100 %); while actuated, without data of the device, the
+  solar factor × 0.7 and U × (0.70 + 0.30/(1 + 0.165 U)), U of the window from its glazing
+  and frame. Each window (opening type with glazing) gets the variant `<type> (blinds)`,
+  with `shading_factor` (times the movable shading of the window, which acts
+  independently) and `U_factor`; the hours are official time.
 - **Thermal bridges** (`thermal_bridges=True`): `thermal_bridges` (W/K) of each habitable
   space, steady state between the outdoor air and the air of the space, as HULC. The ψ are
   the `TTL` of the `THERMAL-BRIDGE` objects of the file and the lengths are measured on the

@@ -4136,6 +4136,12 @@
      "text": "Temperature of the source plane; only if the construction has source_layer.",
      "unit": "°C"
     },
+    "U_factor": {
+     "anchor": "opening-var-u_factor",
+     "page": "component_list_building/",
+     "text": "Factor of the thermal transmittance of its opening type (U_factor).",
+     "unit": "frac"
+    },
     "q_cd": {
      "anchor": "opening-var-q_cd",
      "page": "component_list_building/",
@@ -4244,6 +4250,12 @@
    "anchor": "opening_type",
    "page": "component_list_constructions/",
    "parameters": {
+    "U_factor": {
+     "anchor": "opening_type-u_factor",
+     "page": "component_list_constructions/",
+     "text": "Shutters, blinds... that change the conduction of the openings: factor of the thermal transmittance (U) of the opening type, evaluated each time step for each opening of the type, with the same variables as shading_factor (E_sol is 0 for interior openings); the result must be greater than 0. For example \"0.8 if hour < 8 else 1\": shutters closed at night that reduce U by 20 %. When it changes, the building solves its surfaces with the matrices of the new U (computed once for each combination of the factors of its openings).",
+     "unit": "frac"
+    },
     "construction": {
      "anchor": "opening_type-construction",
      "page": "component_list_constructions/",
@@ -4277,7 +4289,7 @@
     "shading_factor": {
      "anchor": "opening_type-shading_factor",
      "page": "component_list_constructions/",
-     "text": "Movable shading of the openings (blinds, awnings...): fraction of the solar radiation on an opening that goes through its shading and reaches it, evaluated each time step for each exterior opening of the type. The expression can use month (1-12), hour (0-24), T_ext (outdoor temperature, °C) and E_sol (solar irradiance on the opening, direct and diffuse, with the shadows of the obstacles and the setback, W/m²); the result is limited to 0-1. For example \"0.2 if 6 300 else 1\": in summer, with more than 300 W/m² on the window, only 20 % of the radiation goes through. It reduces the solar radiation absorbed and transmitted by the opening, not its thermal transmittance.",
+     "text": "Movable shading of the openings (blinds, awnings...): fraction of the solar radiation on an opening that goes through its shading and reaches it, evaluated each time step for each exterior opening of the type. The expression can use month (1-12), hour (0-24, official time: with the daylight_saving of the project, as the schedules), T_ext (outdoor temperature, °C) and E_sol (solar irradiance on the opening, direct and diffuse, with the shadows of the obstacles and the setback, W/m²); the result is limited to 0-1. For example \"0.2 if 6 300 else 1\": in summer, with more than 300 W/m² on the window, only 20 % of the radiation goes through. It reduces the solar radiation absorbed and transmitted by the opening, not its thermal transmittance.",
      "unit": "frac"
     }
    },

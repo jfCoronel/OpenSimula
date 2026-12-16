@@ -234,6 +234,61 @@ def _shading_variants(geometry_components, opening_types, shading_by_window, mon
     return list(variants.values())
 
 
+# Blinds of the residential buildings (Condiciones técnicas, Tablas 6 and 13): actuated
+# from 8 to 24 h in the shading period and from 0 to 8 h the rest of the year; without
+# data of the device, g × 0.7 and U × (0.70 + 0.30/(1 + 0.165 U)) while actuated
+BLINDS_G = 0.7
+
+
+def blinds_U_factor(U):
+    """Factor of the U of a window while its blind is actuated (Condiciones técnicas,
+    Tabla 13, without data of the device)."""
+    return 0.70 + 0.30 / (1 + 0.165 * U)
+
+
+def _window_U(opening_type, by_name):
+    """U of a window (W/m²K): glazing and frame weighted by their fractions."""
+    U = 0.0
+    glazing = by_name.get(opening_type.get("glazing"))
+    if glazing is not None:
+        U += opening_type.get("glazing_fraction", 0.9) * glazing["U"]
+    frame = by_name.get(opening_type.get("frame"))
+    if frame is not None:
+        U += opening_type.get("frame_fraction", 0.1) / (frame["thermal_resistance"] + 0.04 + 0.13)
+    return U
+
+
+def _blind_variants(geometry_components, components, months):
+    """Opening_type variants with the blinds of the residential buildings for the
+    windows (opening types with glazing) and assign them; returns the new
+    Opening_types. The blind acts independently of the movable shading of the window
+    (its factor multiplies the one of the variant of _shading_variants)."""
+    by_name = {c["name"]: c for c in components if c.get("type") in ("Opening_type", "Glazing", "Frame")}
+    first, last = months
+    period = (f"{first} <= month <= {last}" if first <= last
+              else f"(month >= {first} or month <= {last})")
+    actuated = f"(({period} and hour >= 8) or (not ({period}) and hour < 8))"
+    variants = {}
+    for comp in geometry_components:
+        if comp.get("type") != "Opening":
+            continue
+        base = variants.get(comp.get("opening_type")) or by_name.get(comp.get("opening_type"))
+        if base is None or base.get("glazing_fraction", 0.9) <= 0:
+            continue
+        name = f"{base['name']} (blinds)"
+        if name not in variants:
+            variant = copy.deepcopy(base)
+            variant["name"] = name
+            shading = str(base.get("shading_factor", "1"))
+            blind = f"{BLINDS_G:g} if {actuated} else 1"
+            variant["shading_factor"] = blind if shading == "1" else f"({shading}) * ({blind})"
+            factor = blinds_U_factor(_window_U(base, by_name))
+            variant["U_factor"] = f"{factor:.4f} if {actuated} else 1"
+            variants[name] = variant
+        comp["opening_type"] = name
+    return list(variants.values())
+
+
 def _layer_thickness(material, thickness):
     """Thickness of a layer as HULC counts it for the net height of the spaces: the
     air chambers (resistances, the layer brings a nominal thickness) with the
@@ -288,7 +343,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
                   building_azimuth_sign=1,
                   systems="IDEAL",
                   indicators=True,
-                  thermal_bridges=True):
+                  thermal_bridges=True,
+                  residential_blinds=True):
     """Read a HULC .ctehexml file and return an OpenSimula project dictionary.
 
     Args:
@@ -370,6 +426,13 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             each habitable space: the ψ of the THERMAL-BRIDGE objects of the file
             times the lengths measured on the geometry, as HULC (see
             `thermal_bridges.space_ua`).
+        residential_blinds (bool): In residential buildings, the blinds of the windows
+            of the Condiciones técnicas (Tablas 6 and 13), mandatory in the evaluation
+            of residential buildings: actuated from 8 to 24 h in the shading period of
+            the general data (30 % of the window darkened) and from 0 to 8 h the rest of
+            the year (100 %); while actuated, without data of the device, solar factor
+            × 0.7 and U × (0.70 + 0.30/(1 + 0.165 U)). A variant of the opening type of
+            each window, `<type> (blinds)`, with `shading_factor` and `U_factor`.
 
     Returns:
         tuple: (project, report), the OpenSimula project dictionary and a
@@ -764,6 +827,9 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         # Windows with movable shading with automatic control: a variant of their opening type
         components.extend(_shading_variants(geometry_components, opening_types,
                                             shading_by_window, shading_months))
+        if residential_blinds and str(general_data.get("tipoUso", "")).strip().lower().startswith("residencial"):
+            # Blinds of the residential buildings (Condiciones técnicas, Tablas 6 and 13)
+            components.extend(_blind_variants(geometry_components, components, shading_months))
         system_report = None
         if include_hvac and systems == "HULC":
             # the real systems take the setpoints and the operation of the ideal

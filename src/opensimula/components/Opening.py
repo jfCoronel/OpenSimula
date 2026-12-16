@@ -56,6 +56,7 @@ class Opening(Component):
         self.add_variable(Variable("E_dif_tra", "W/m²"))
         self.add_variable(Variable("theta_sun", "°"))
         self.add_variable(Variable("shading_factor", "frac"))
+        self.add_variable(Variable("U_factor", "frac"))
         self.add_variable(Variable("E_ref", "W/m²"))
         self.add_variable(Variable("E_ref_tra", "W/m²"))
         self.add_variable(Variable("q_cv0", "W/m²"))
@@ -117,6 +118,7 @@ class Opening(Component):
     def pre_simulation(self, n_time_steps, delta_t):
         super().pre_simulation(n_time_steps, delta_t)
         self._file_met = self.project().parameter("simulation_file_met").component
+        self.U_factor = 1.0  # factor of the conductance (Opening_type.U_factor)
         self._calculate_K_()
         self.f_dif_setback = self._f_diffuse_setback_()
         if self.is_exterior():
@@ -126,20 +128,20 @@ class Opening(Component):
         else:
             self._sunny_index = None
 
+    def _conductance_(self):
+        """Conduction of the opening between its two faces (W/m²K)."""
+        return self.U_factor / self.parameter("opening_type").component.thermal_resistance()
+
     def _calculate_K_(self):
+        U = self._conductance_()
         self.k = [0, 0]
         self.k[0] = self.area * (
             -self.parameter("h_cv").value[0]
             - self.H_RD * self.radiant_property("alpha", "long_wave", 0)
-            - 1 / self.parameter("opening_type").component.thermal_resistance()
+            - U
         )
-        self.k[1] = self.area * (
-            -1 / self.parameter("opening_type").component.thermal_resistance()
-            - self.parameter("h_cv").value[1]
-        )
-        self.k_01 = (
-            self.area / self.parameter("opening_type").component.thermal_resistance()
-        )
+        self.k[1] = self.area * (-U - self.parameter("h_cv").value[1])
+        self.k_01 = self.area * U
 
     def _f_diffuse_setback_(self):
         if (
@@ -166,8 +168,26 @@ class Opening(Component):
     # _______ pre_iteration _______
     def pre_iteration(self, time_index, date, daylight_saving):
         super().pre_iteration(time_index, date, daylight_saving)
+        # hour of the expressions of the opening type: official time, as the schedules
+        self._hour_ = (date.hour + date.minute / 60 + (1 if daylight_saving else 0)) % 24
         if self.is_exterior():
             self._calculate_exterior_variables_pre_iteration_(time_index, date)
+        self._update_U_factor_(time_index, date)
+
+    def _update_U_factor_(self, time_i, date):
+        opening_type = self.parameter("opening_type").component
+        if opening_type.variable_U():
+            if self.is_exterior():
+                T_ext = self._T_ext
+                E_sol = self.variable("E_dir").values[time_i] + self.variable("E_dif").values[time_i]
+            else:
+                T_ext = self._file_met.variable("temperature").values[time_i]
+                E_sol = 0.0
+            f_U = opening_type.U_factor(date.month, self._hour_, T_ext, E_sol)
+            if f_U != self.U_factor:
+                self.U_factor = f_U
+                self._calculate_K_()  # the building updates its matrices
+        self.variable("U_factor").values[time_i] = self.U_factor
 
     def _calculate_exterior_variables_pre_iteration_(self, time_i, date):
         self._T_ext = self._file_met.variable("temperature").values[time_i]
@@ -209,7 +229,7 @@ class Opening(Component):
 
         # Movable shading of the opening type: reduces the radiation that reaches it
         f_shading = self.parameter("opening_type").component.shading_factor(
-            date.month, date.hour + date.minute / 60, self._T_ext, E_dir + E_dif)
+            date.month, self._hour_, self._T_ext, E_dir + E_dif)
         self.variable("shading_factor").values[time_i] = f_shading
         E_dif = E_dif * f_shading
         E_dir = E_dir * f_shading
@@ -312,7 +332,7 @@ class Opening(Component):
     def _calculate_heat_fluxes_(self, time_i):
         q_cd0 = (
             self.variable("T_s1").values[time_i] - self.variable("T_s0").values[time_i]
-        ) / self.parameter("opening_type").component.thermal_resistance()
+        ) * self._conductance_()
         self.variable("q_cd").values[time_i] = q_cd0
         if self.is_exterior():
             self.variable("q_cv0").values[time_i] = self.parameter("h_cv").value[0] * (
