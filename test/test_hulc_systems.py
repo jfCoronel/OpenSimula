@@ -393,3 +393,35 @@ def test_floor_and_space_multipliers(tmp_path):
     project, report = read_ctehexml(str(path), catalogue=CATALOGUES[0], systems="HULC")
     spaces = {c["name"]: c.get("multiplier", 1) for c in project["components"] if c["type"] == "Space"}
     assert spaces["P02_E01"] == 6 and spaces["P02_E02"] == 2 and spaces["P01_E01"] == 1
+
+
+def test_space_ventilation_replaced_by_the_system():
+    """ESTO2 rule: the spaces served by real systems lose the INF-FLOW/AREA
+    ventilation of the demand engine (their outdoor air is the one of the system);
+    the infiltration while empty stays, and the other spaces keep the ventilation."""
+    from opensimula.importers.hulc.importer import _without_space_ventilation
+    vent = "1.47667*i*(o>0)"
+    office = {"type": "Space_type", "name": "Office", "infiltration": f"0.29*(o==0) + {vent}",
+              "_ventilation": vent, "people_density": "0.1"}
+    store = {"type": "Space_type", "name": "Store", "infiltration": "0.33*i"}
+    components = [office, store,
+                  {"type": "Space", "name": "A", "spaces_type": "Office"},
+                  {"type": "Space", "name": "B", "spaces_type": "Office"},
+                  {"type": "Space", "name": "C", "spaces_type": "Office"},
+                  {"type": "Space", "name": "D", "spaces_type": "Store"}]
+    changed = _without_space_ventilation(components, ["A", "B", "D"])
+    assert changed == ["A", "B"]
+    spaces = {c["name"]: c for c in components if c["type"] == "Space"}
+    assert spaces["A"]["spaces_type"] == spaces["B"]["spaces_type"] == "Office (system air)"
+    assert spaces["C"]["spaces_type"] == "Office" and spaces["D"]["spaces_type"] == "Store"
+    variant = next(c for c in components if c["name"] == "Office (system air)")
+    assert variant["infiltration"] == "0.29*(o==0)"
+    assert variant["people_density"] == "0.1" and "_ventilation" not in variant
+    assert len([c for c in components if c["type"] == "Space_type"]) == 3
+
+
+@needs_catalogue
+def test_no_markers_in_the_imported_project():
+    project, report = read_ctehexml(str(BUILDING), catalogue=CATALOGUES[0], systems="HULC")
+    assert not [c for c in project["components"] if "_ventilation" in c]
+    assert report["systems"]["without_space_ventilation"] == []

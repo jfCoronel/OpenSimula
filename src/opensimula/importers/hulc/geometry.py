@@ -1748,6 +1748,9 @@ def geometry_to_components(floors, building_name="Edificio",
                     if factors["f_occ"]:
                         vent += f"*({factors['f_occ']}>0)"
                     changes["infiltration"] = f"{base['infiltration']} + {vent}"
+                    # marker of the ventilation term (removed by the importer, that
+                    # takes it out of the spaces served by real systems)
+                    changes["_ventilation"] = vent
                     space_air[sp["nombre"]] = {"vent": vent}
                     suffix += f"_h{height:.4g}"
                 power = sp.get("potencia_iluminacion")

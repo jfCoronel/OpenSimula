@@ -81,7 +81,13 @@ The operation follows the rules of the HULC simulation:
   volume of the space (`INF-FLOW/AREA` / height) and added to the infiltration of the space
   type, in a space type for each height (`<use>_h<height>`). It is the ventilation the
   demand engine of HULC puts in the loads; with the systems, ESTO2 takes the outdoor air of
-  each system instead.
+  each system instead. So does the importer with `systems="HULC"`: the spaces served by a
+  converted system get a variant of their space type without this term (`<type> (system
+  air)`, listed in `report["systems"]["without_space_ventilation"]`) and their outdoor air
+  is the `vVentilacion` of the system; the infiltration while the space is empty stays.
+  The residential buildings keep their infiltration (with the extraction ventilation),
+  as ESTO2 does. In a tertiary test case of 100 m² with a single zone unit of 443 m³/h of
+  outdoor air, the heating electricity goes from 29.2 to 23.9 kWh/m² (HULC 23.85).
 - **Infiltration** of the habitable spaces: as HULC, one constant flow for the whole
   building with the crack model of the CTE procedure (Tabla 14 of the *Condiciones
   técnicas de los procedimientos para la evaluación de la eficiencia energética*): constant
