@@ -522,3 +522,10 @@ def test_test_building_without_renewables(capsys):
     assert report["declared_renewables"] == {}
     out = capsys.readouterr().out
     assert "renewable" not in out and "is a reference (test pressure)" not in out
+
+
+def test_threshold_of_the_movable_shading():
+    """HayConAutDisSomMov: 0, 200, 300, 500, NO (0) or SI (200) W/m²."""
+    from opensimula.importers.hulc.importer import shading_threshold
+    assert [shading_threshold(v) for v in (0, "200", 300.0, "500", "NO", "SI", '"SI"', "Sí", "no")] == \
+        [0, 200, 300, 500, 0, 200, 200, 200, 0]

@@ -198,6 +198,25 @@ def _unique_objects(objects):
 # Default irradiance of the automatic control of the movable shading (W/m²)
 SHADING_IRRADIANCE = 300
 
+
+def shading_threshold(value):
+    """Irradiance on the window (W/m²) above which the automatic control turns the
+    movable shading on, from ``HayConAutDisSomMov`` of HULC: 0, 200, 300 or 500, or
+    "NO" (no control, 0) and "SI" (200), as the authors of HULC describe it.
+
+    Args:
+        value: Value of ``HayConAutDisSomMov`` (number or text).
+
+    Returns:
+        float: Irradiance (W/m²); 0 without automatic control.
+    """
+    text = str(value).strip().strip('"').strip().upper()
+    if text in ("SI", "SÍ"):
+        return 200.0
+    if text == "NO":
+        return 0.0
+    return _num(text.replace(",", "."), 0.0)
+
 MONTH_NAMES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
                "septiembre", "octubre", "noviembre", "diciembre")
 
@@ -570,7 +589,8 @@ def read_ctehexml(path, project_name=None, catalogue=None,
             absorptance_by_construction.setdefault(base, value)
 
     # Movable shading of the windows: only those with an automatic control of the device
-    # (HayConAutDisSomMov: irradiance on the window above which it is on, W/m²; older
+    # (HayConAutDisSomMov: irradiance on the window above which it is on, W/m², 0, 200,
+    # 300 or 500, or NO = 0 and SI = 200; older
     # files without it get the 300 HULC writes in its input file); then
     # transmisividadJulio is the fraction of the solar radiation that goes through.
     # Without control (0) transmisividadJulio is only the solar factor of the check of
@@ -580,7 +600,7 @@ def read_ctehexml(path, project_name=None, catalogue=None,
         props = obj["props"]
         if obj["type"] == "WINDOW" and "transmisividadJulio" in props:
             value = _num(props["transmisividadJulio"], 1.0)
-            threshold = _num(props.get("HayConAutDisSomMov", SHADING_IRRADIANCE), 0.0)
+            threshold = shading_threshold(props.get("HayConAutDisSomMov", SHADING_IRRADIANCE))
             if 0.0 <= value < 1.0 and threshold > 0:
                 shading_by_window[obj["name"]] = (value, threshold)
     shading_months = (_month_number(general_data.get("MesIniPerSom"), 6),
