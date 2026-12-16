@@ -137,16 +137,42 @@ AMBIENT_FACTORS = (1.0, 0.0, 0.0)
 SOLAR_THERMAL_FACTORS = (1.0, 0.0, 0.0)
 
 
-def conversion_factors(region="PENINSULA"):
-    """Conversion factors of every carrier for a region (RITE 2016).
+# Documento reconocido "Factores de conversión entre energía primaria/final y
+# emisiones" (CEE-PDR-2026/01, version 1.0 of September 2026, in force from
+# 21/02/2027), Tabla 1: national values (electricity of the 2040 mix of the ELP 2050),
+# the same in every region. Fuels on the LHV; BIOMASS is solid biomass. The renewable
+# energy produced on site (ambient, solar thermal): 1 / 0 / 0.
+FACTORS_2027 = {
+    "ELECTRICITY": (1.17, 0.08, 0.02),
+    "NATURAL_GAS": (0.0, 1.10, 0.22),
+    "LPG": (0.0, 1.10, 0.22),
+    "DIESEL": (0.0, 1.10, 0.29),
+    "BIOMASS": (1.00, 0.20, 0.04),
+    "AMBIENT": (1.0, 0.0, 0.0),
+    "SOLAR_THERMAL": (1.0, 0.0, 0.0),
+}
+# Documents of the conversion factors
+FACTOR_DOCUMENTS = ["RITE_2016", "CEE_2027"]
+
+
+def conversion_factors(region="PENINSULA", document="RITE_2016"):
+    """Conversion factors of every carrier.
 
     Args:
-        region (str): key of ``ELECTRICITY_FACTORS``.
+        region (str): key of ``ELECTRICITY_FACTORS``; only for the RITE factors (those
+            of 2027 are national).
+        document (str): "RITE_2016", documento reconocido del RITE (in force since
+            14/01/2016), or "CEE_2027", documento reconocido "Factores de conversión
+            entre energía primaria/final y emisiones" (in force from 21/02/2027).
 
     Returns:
         dict: {carrier: (fp_ren, fp_nren, kg CO2)} per kWh of final energy; THERMAL
             (heat without equipment) has no factors.
     """
+    if document == "CEE_2027":
+        return dict(FACTORS_2027)
+    if document != "RITE_2016":
+        raise ValueError(f"unknown document of conversion factors: {document}")
     factors = {"ELECTRICITY": ELECTRICITY_FACTORS[region], "AMBIENT": AMBIENT_FACTORS,
                "SOLAR_THERMAL": SOLAR_THERMAL_FACTORS}
     factors.update(FUEL_FACTORS)

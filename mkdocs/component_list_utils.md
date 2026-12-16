@@ -61,7 +61,8 @@ AMBIENT is the energy heat pumps take from the environment while heating (none i
 - **zones** [_component_list_, default = []]: `Space` or `Load_space` whose floor area is the reference area and whose lighting and equipment are counted. Empty: all those of the project.
 - **reference_area** [_float_, unit = "m²", default = 0, min = 0]: Area of the indicators per m². 0: the sum of the `floor_area` of the zones (times their `multiplier`).
 - **equipment_carrier** [_option_, default = "ELECTRICITY", options = ["ELECTRICITY", "NATURAL_GAS", "LPG", "DIESEL", "BIOMASS"]]: Carrier of the equipment of the spaces (their other gains).
-- **conversion_factors** [_option_, default = "PENINSULA", options = ["PENINSULA", "BALEARES", "CANARIAS", "CEUTA_MELILLA", "NATIONAL", "EXTRAPENINSULAR"]]: Region of the factors of the documento reconocido del RITE "Factores de emisión de CO₂ y coeficientes de paso a energía primaria" (2016), table below. NATIONAL and EXTRAPENINSULAR are for statistics only.
+- **conversion_factors** [_option_, default = "PENINSULA", options = ["PENINSULA", "BALEARES", "CANARIAS", "CEUTA_MELILLA", "NATIONAL", "EXTRAPENINSULAR"]]: Region: of the factors of the documento reconocido del RITE "Factores de emisión de CO₂ y coeficientes de paso a energía primaria" (2016), table below. NATIONAL and EXTRAPENINSULAR are for statistics only. It is also the territory of the building for `CTE_compliance` (limits of the extrapeninsular territories), whatever the `factors_document`.
+- **factors_document** [_option_, default = "RITE_2016", options = ["RITE_2016", "CEE_2027"]]: Document of the conversion factors: "RITE_2016", the documento reconocido del RITE (in force since 14/01/2016, by region); "CEE_2027", the documento reconocido "Factores de conversión entre energía primaria/final y emisiones" (CEE-PDR-2026/01, in force from 21/02/2027 together with the new Condiciones técnicas), national values for every region (second table below).
 - **custom_carriers** [_option_list_, default = []]: Carriers whose factors are given by the next three parameters, replacing those of the region.
 - **custom_fp_ren** [_float_list_, unit = "frac", default = []]: Renewable primary energy per kWh of final energy of each custom carrier.
 - **custom_fp_nren** [_float_list_, unit = "frac", default = []]: Non-renewable primary energy per kWh of final energy of each custom carrier.
@@ -83,6 +84,16 @@ Factors per kWh of final energy (fuels on the lower heating value; BIOMASS is de
 | LPG | 0.003 | 1.201 | 0.254 |
 | DIESEL | 0.003 | 1.179 | 0.311 |
 | BIOMASS | 1.028 | 0.085 | 0.018 |
+
+Factors of 2027 (`factors_document` "CEE_2027", Tabla 1 of the documento reconocido; electricity of the 2040 mix of the long term decarbonisation strategy, the same in every region; fuels on the lower heating value; BIOMASS is solid biomass; AMBIENT and SOLAR_THERMAL: 1 / 0 / 0):
+
+| Carrier | fp,ren | fp,nren | kg CO₂/kWh |
+|---|---|---|---|
+| ELECTRICITY | 1.17 | 0.08 | 0.02 |
+| NATURAL_GAS | 0 | 1.10 | 0.22 |
+| LPG | 0 | 1.10 | 0.22 |
+| DIESEL | 0 | 1.10 | 0.29 |
+| BIOMASS | 1.00 | 0.20 | 0.04 |
 
 #### Variables
 
