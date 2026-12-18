@@ -111,7 +111,11 @@ pip install "opensimula[gui]"
 opensimula gui project.json
 ```
 
-To start, nine progressive [examples](https://jfcoronel.github.io/OpenSimula/examples/), from a
+Without Python installed, the simplest way is [uv](https://docs.astral.sh/uv/) (step by step in
+[Getting started](https://jfcoronel.github.io/OpenSimula/getting_started/)):
+`uv tool install "opensimula[gui]"` and then `opensimula gui`.
+
+To start, eleven progressive [examples](https://jfcoronel.github.io/OpenSimula/examples/), from a
 schedule to a water plant with a heat pump and a boiler, come with the package: `opensimula examples` copies them to
 a folder, ready to open with `opensimula gui`.
 

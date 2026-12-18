@@ -48,6 +48,6 @@ information generated during the simulation.
 
 ## Release notes
 
-__Current Version 0.13.3__ (December 11, 2026): importer of HULC projects (`.ctehexml`, the Spanish CTE tool) with their systems (multisplit, single zone and ducted DX units, water plants for heating and DHW), multipliers, the operation of tertiary buildings, their shades and the indicators of the rating, movable shading of the openings, ducted DX units for several zones with heat recovery, zone multipliers, and the solar contribution of the DHW demands. Projects of 0.12 run unchanged.
+__Current Version 0.14.0__ (December 16, 2026): toward the procedures of the CTE and HULC: thermal bridges of the spaces, warm-up days, a U factor of the openings (shutters, blinds) and the conversion factors of 2027; in the HULC importer, the infiltration of the CTE, the thermal bridges, the blinds of residential buildings and the outdoor air of the systems as HULC simulates them. Projects of 0.13.3 run unchanged (their results change only in the cases listed in the release notes).
 
 The changes of every version, and how to upgrade from earlier ones, are in the [Release notes](release_notes.md).
