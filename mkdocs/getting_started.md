@@ -1,8 +1,58 @@
 ## Getting Started
 
+### Install and open the app (no Python needed)
+
+The simplest way to use OpenSimula is its app, which opens in the browser: open or create a project, import a HULC project (`.ctehexml`), simulate and look at the results. It only takes [uv](https://docs.astral.sh/uv/), a small installer that brings Python and everything OpenSimula needs. The installation is done only once.
+
+**1. Install uv** (once)
+
+- **Windows**: open *PowerShell* (search for it in the Start menu) and paste:
+  <pre>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</pre>
+- **Mac or Linux**: open the *Terminal* application and paste:
+  <pre>curl -LsSf https://astral.sh/uv/install.sh | sh</pre>
+
+When it finishes, **close that window and open a new one**.
+
+**2. Install OpenSimula** (once)
+
+<pre>
+uv tool install "opensimula[gui]"
+</pre>
+
+The first time it takes a minute or two, to download what it needs.
+
+**3. Open the app**
+
+<pre>
+opensimula gui
+</pre>
+
+OpenSimula opens in the browser. **Keep the terminal window open while you use the app**; to close the app, go back to the terminal and press `Ctrl + C`.
+
+**4. To start: the examples**
+
+A folder with the eleven [Examples](examples.md), from the simplest to complete systems, and one of them opened in the app:
+
+<pre>
+opensimula examples opensimula_examples
+opensimula gui opensimula_examples/05_ideal_system.json
+</pre>
+
+The folder is created where the terminal is, usually your user folder.
+
+**Update to a new version**
+
+<pre>
+uv tool upgrade opensimula
+</pre>
+
+Each parameter of the app has its help with the "?" button; the app is described in the [User guide](user_guide.md#opensimula-app).
+
+### Using opensimula from Python
+
 The best environment to start using opensimula is with [Jupyter notebooks](https://jupyter.org/) or [Google Colab](https://colab.research.google.com/). We recommend the use of [JupyterLab Desktop](https://github.com/jupyterlab/jupyterlab-desktop)
 
-### Installing opensimula
+#### Installing opensimula
 
 To install opensimula you can use any of the methods that Python makes possible. For example, to install using pip we must use:
 
@@ -33,7 +83,7 @@ opensimula uses in different parts of the code the following Python packages, wh
 
 The quickest way to see OpenSimula working is the gallery of [Examples](examples.md): eleven projects, from a schedule to a water plant with a heat pump and a boiler, its energy and comfort indicators, and the hot water of a dwelling with solar collectors, that `opensimula examples` copies to a folder and `opensimula gui` opens in the browser.
 
-### First example
+#### First example
 
 First we are going to define a Python dictionary that contains the information of our project:
 
